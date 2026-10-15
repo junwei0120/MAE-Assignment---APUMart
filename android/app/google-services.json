@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "1088917148986",
+    "project_id": "mae-bankend-project",
+    "storage_bucket": "mae-bankend-project.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1088917148986:android:bf2f5ede6a9d5ecfdd6c03",
+        "android_client_info": {
+          "package_name": "com.apumart.mart"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1088917148986-e9cce8ea45b13gpv31gucnh2t5ech6tg.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.apumart.mart",
+            "certificate_hash": "76dbbeafb18bd17bfb4efeb3193376d45d2ad552"
+          }
+        },
+        {
+          "client_id": "1088917148986-el2ubr9b1lrhv7l2hifglsge4fikqso3.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyARswRFZ1uhphcPilkiiq5LDXwFIS1D9c4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1088917148986-el2ubr9b1lrhv7l2hifglsge4fikqso3.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "1088917148986-22v4fqd67misbaq4kttp372kouk399g0.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.apumart.mart"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
