@@ -40,8 +40,6 @@ class _SellerShopPageState extends State<SellerShopPage>
 
   final TextEditingController _searchController = TextEditingController();
 
-  String _searchText = '';
-
   int followers = 0;
 
   @override

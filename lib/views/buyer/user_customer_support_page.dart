@@ -106,7 +106,7 @@ class _UCustomerSupportPageState extends State<UCustomerSupportPage> {
               ),
               const SizedBox(height: 24),
               DropdownButtonFormField<String>(
-                value: _category,
+                initialValue: _category,
                 decoration: const InputDecoration(
                   labelText: 'Issue type',
                   border: OutlineInputBorder(),
