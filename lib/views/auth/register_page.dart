@@ -1,5 +1,8 @@
 // ignore_for_file: use_build_context_synchronously
 
+import 'package:provider/provider.dart';
+
+import 'package:apumart/viewmodels/auth/register_viewmodel.dart';
 import 'package:apumart/widgets/toast.dart';
 import 'package:apumart/services/authentication/auth_service.dart';
 import 'package:apumart/views/auth/login_page.dart';
@@ -8,117 +11,83 @@ import 'package:apumart/views/auth/resendemail_page.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-class RegisterPage extends StatefulWidget {
+class RegisterPage extends StatelessWidget {
   const RegisterPage({super.key});
 
   @override
-  State<RegisterPage> createState() => RegisterPageState();
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (_) => RegisterViewModel(AuthService()),
+      child: const _RegisterView(),
+    );
+  }
 }
 
-class RegisterPageState extends State<RegisterPage> {
+class _RegisterView extends StatefulWidget {
+  const _RegisterView();
+
+  @override
+  State<_RegisterView> createState() => _RegisterViewState();
+}
+
+class _RegisterViewState extends State<_RegisterView> {
   bool ispressed = false;
   bool ispressed2 = false;
 
-  TextEditingController fullnameController = TextEditingController();
-  TextEditingController emailController = TextEditingController();
-  TextEditingController passwordController = TextEditingController();
-  TextEditingController confirmController = TextEditingController();
-
-  String? nameError;
-  String? emailError;
-  String? passwordError;
-  String? confirmError;
-
   bool isShowPassword = true;
 
-  final AuthService _authService = AuthService();
-
   // register account
-  Future<void>register()async{
-      final name = fullnameController.text.trim();
-      final email = emailController.text.trim();
-      final password = passwordController.text.trim();
-      final confirmPassword = confirmController.text.trim();
+  Future<void> _register() async {
+    final vm = context.read<RegisterViewModel>();
 
-      if (name.isEmpty ||
-          email.isEmpty ||
-          password.isEmpty) {
-        Toast.showNotification("Please fill in all fields", context);
-        return;
-      }
+    final status = vm.validateInputs();
 
+    if (status == RegisterStatus.missingFields) {
+      Toast.showNotification("Please fill in all fields", context);
+      return;
+    }
 
-      if (password != confirmPassword) {
-       setState(() {
-         confirmError = "Password and confirm do not match.";
-       });
-        return;
-      }
+    if (status == RegisterStatus.passwordMismatch) {
+      return;
+    }
 
     final cancel = Toast.showLoadingToast(context);
 
-    try{
-      
-      final result = await _authService.register(
-          email: email, 
-          password: password, 
-          userName: name
+    final outcome = await vm.register();
+
+    cancel();
+
+    if (outcome.message != null) {
+      Toast.showError(
+        outcome.message!,
+        context,
+        Icon(Icons.warning_amber_outlined),
+      );
+      return;
+    }
+
+    if (outcome.user != null) {
+      goTo(ResendEmailPage());
+
+      Toast.showSuccess(
+        'Registration successful. Please verify your email.', context,
+        Icon(Icons.check_circle_outlined),
       );
 
-
-
-      cancel();
-
-      if(result != null){
-
-        goTo(ResendEmailPage());
-        
-        Toast.showSuccess(
-          'Registration successful. Please verify your email.', context,Icon(Icons.check_circle_outlined)
-        );
-
-        clearFields();
-      }
-
-
-    }catch(e){
-      cancel();
-      Toast.showError(e.toString().replaceFirst('Exception: ', ''),context,Icon(Icons.warning_amber_outlined));
+      vm.clearFields();
     }
-   
   }
 
-
-  void clearFields(){
-    fullnameController.clear();
-    emailController.clear();
-    passwordController.clear();
-    confirmController.clear();
-  }
-
-  void goTo(Widget page){
-    Navigator.pushAndRemoveUntil(context, CupertinoPageRoute(builder: (_)=> page),
+  void goTo(Widget page) {
+    Navigator.pushAndRemoveUntil(context, CupertinoPageRoute(builder: (_) => page),
     (((route) => false)),
     );
   }
 
-
-  @override
-  void initState(){
-    super.initState();
-  }
-
-  @override
-  void dispose(){
-    super.dispose();
-    emailController.dispose();
-    passwordController.dispose();
-    fullnameController.dispose();
-    confirmController.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
+    final vm = context.watch<RegisterViewModel>();
+
     final theme = Theme.of(context).colorScheme;
 
     return Scaffold(
@@ -172,21 +141,11 @@ class RegisterPageState extends State<RegisterPage> {
             
                       // TextField
                       TextField(
-                        controller: fullnameController,
-                        onChanged: (value) {
-                          if(value.trim().isEmpty){
-                            setState(() {
-                              nameError = "Please enter your full name";
-                            });
-                          }else{
-                            setState(() {
-                              nameError = null;
-                            });
-                          }
-                        },
+                        controller: vm.fullnameController,
+                        onChanged: vm.onNameChanged,
                         keyboardType: TextInputType.name,
                         decoration: InputDecoration(
-                          errorText: nameError,
+                          errorText: vm.nameError,
                           labelText: "Full Name",
                           prefixIcon: Icon(Icons.person_outline),
                         ),
@@ -196,21 +155,11 @@ class RegisterPageState extends State<RegisterPage> {
             
                       // TextField
                       TextField(
-                        controller: emailController,
-                        onChanged: (value) {
-                          if(value.trim().isEmpty){
-                            setState(() {
-                              emailError = "Please enter your email";
-                            });
-                          }else{
-                            setState(() {
-                              emailError = null;
-                            });
-                          }
-                        },
+                        controller: vm.emailController,
+                        onChanged: vm.onEmailChanged,
                         keyboardType: TextInputType.emailAddress,
                         decoration: InputDecoration(
-                          errorText: emailError,
+                          errorText: vm.emailError,
                           labelText: "Email Address",
                           prefixIcon: Icon(Icons.email_outlined),
                         ),
@@ -220,21 +169,11 @@ class RegisterPageState extends State<RegisterPage> {
             
                       // TextField
                       TextField(
-                        controller: passwordController,
-                        onChanged: (value) {
-                          if(value.trim().isEmpty){
-                            setState(() {
-                              passwordError = "Please enter your password";
-                            });
-                          }else{
-                            setState(() {
-                              passwordError = null;
-                            });
-                          }
-                        },
+                        controller: vm.passwordController,
+                        onChanged: vm.onPasswordChanged,
                         obscureText: isShowPassword,
                         decoration: InputDecoration(
-                          errorText: passwordError,
+                          errorText: vm.passwordError,
                           labelText: "Password",
                           prefixIcon: Icon(Icons.password_outlined),
                           suffixIcon: IconButton(onPressed: (){
@@ -250,30 +189,18 @@ class RegisterPageState extends State<RegisterPage> {
                       // TextField
                       TextField(
                         obscureText: isShowPassword,
-                        controller: confirmController,
-                        onChanged: (value) {
-                          if(value.trim().isEmpty){
-                            setState(() {
-                              confirmError = "Please enter your confirm password";
-                            });
-                          }else{
-                            setState(() {
-                              confirmError = null;
-                            });
-                          }
-                        },
+                        controller: vm.confirmController,
+                        onChanged: vm.onConfirmChanged,
                         textInputAction: TextInputAction.go,
                         onSubmitted: (value) {
                           if(value.trim().isNotEmpty){
-                            register();
+                            _register();
                           }else{
-                            setState(() {
-                              confirmError = "Please enter your confirm password";
-                            });
+                            vm.onConfirmChanged(value);
                           }
                         },
                         decoration: InputDecoration(
-                          errorText: confirmError,
+                          errorText: vm.confirmError,
                           labelText: "Confirm Password",
                           prefixIcon: Icon(Icons.password_outlined),
                           suffixIcon: IconButton(
@@ -303,7 +230,7 @@ class RegisterPageState extends State<RegisterPage> {
                               width: double.infinity,
                               height: 50,
                               child: ElevatedButton(
-                                onPressed: register,
+                                onPressed: _register,
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [

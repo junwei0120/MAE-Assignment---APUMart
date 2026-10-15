@@ -1,9 +1,12 @@
 // ignore_for_file: use_build_context_synchronously, unused_element
 
+import 'package:provider/provider.dart';
+
+import 'package:apumart/viewmodels/auth/login_viewmodel.dart';
+import 'package:apumart/services/authentication/auth_service.dart';
 import 'package:apumart/views/admin/admin_page.dart';
 import 'package:apumart/widgets/toast.dart';
 import 'package:apumart/views/seller/seller_page.dart';
-import 'package:apumart/services/authentication/auth_service.dart';
 import 'package:apumart/models/user/user_model.dart';
 import 'package:apumart/views/auth/forgotpassword.dart';
 import 'package:apumart/views/auth/loginbackground.dart';
@@ -12,152 +15,131 @@ import 'package:apumart/views/buyer/user_page.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-class LoginPage extends StatefulWidget {
+class LoginPage extends StatelessWidget {
   const LoginPage({super.key});
 
   @override
-  State<LoginPage> createState() => _LoginPageState();
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (_) => LoginViewModel(AuthService()),
+      child: const _LoginView(),
+    );
+  }
 }
 
-class _LoginPageState extends State<LoginPage> {
+class _LoginView extends StatefulWidget {
+  const _LoginView();
 
+  @override
+  State<_LoginView> createState() => _LoginViewState();
+}
+
+class _LoginViewState extends State<_LoginView> {
   bool ispressed = false;
   bool ispressed2 = false;
-
-  final TextEditingController emailController = TextEditingController();
-  final TextEditingController passwordController = TextEditingController();
-
-  //check email password error
-  String? emailError;
-  String? passworError;
 
   //set bool show password
   bool isShowPassword = true;
 
-
-  // call Auth class service
-  final AuthService _auth = AuthService();
-
   // login
-  Future<void> loginAccount()async{
-    final email = emailController.text.trim();
-    final password = passwordController.text.trim();
+  Future<void> _loginAccount() async {
+    final vm = context.read<LoginViewModel>();
 
-    if(email.isEmpty || password.isEmpty){
+    if (vm.isInputEmpty) {
       Toast.showNotification("Please enter email and password", context);
       return;
     }
 
     final cancel = Toast.showLoadingToast(context);
 
-    try{
-     
-      final result = await _auth.Login(
-          context: context,
-          email: email, 
-          password: password
-        );      
-      
+    final outcome = await vm.login(context: context);
 
-        cancel();
+    cancel();
 
-      if(!mounted)return;
-
-        if(result != null){
-          if(result.roles.length == 1 && result.roles.first == "admin"){
-
-            _goTo(AdminPage());
-            return;
-
-          }else if(result.roles.contains("buyer") && result.roles.contains("seller")){
-
-            await _checkActiveRole(result);
-            
-
-          }else if(result.roles.contains("buyer")){
-            _goTo(UserPage());
-            return;
-          }
-          
-        }
-        clearfield();
- 
-      
-    }catch(e){
-      cancel();
-       debugPrint(
-      '$e.',
-    );
-      Toast.showWarning(e.toString().replaceFirst('Exception: ', ''),context,Icon(Icons.warning_amber_outlined));
+    if (outcome.message != null) {
+      Toast.showWarning(
+        outcome.message!,
+        context,
+        Icon(Icons.warning_amber_outlined),
+      );
+      return;
     }
 
+    if (!mounted) return;
+
+    final result = outcome.user;
+
+    if (result != null) {
+      if (result.roles.length == 1 && result.roles.first == "admin") {
+        _goTo(AdminPage());
+        return;
+      } else if (result.roles.contains("buyer") &&
+          result.roles.contains("seller")) {
+        await _checkActiveRole(result);
+      } else if (result.roles.contains("buyer")) {
+        _goTo(UserPage());
+        return;
+      }
+    }
+
+    vm.clearFields();
   }
 
-  Future<void>_checkActiveRole(UserModel result)async{
+  Future<void> _checkActiveRole(UserModel result) async {
     final activeRole = result.activeRole;
 
-    if(activeRole == "buyer"){
+    if (activeRole == "buyer") {
       _goTo(const UserPage());
       return;
     }
 
-    if(activeRole == "seller"){
+    if (activeRole == "seller") {
       _goTo(const SellerPage());
       return;
     }
-     Toast.showToast("Check Active Role error", context);
+    Toast.showToast("Check Active Role error", context);
   }
 
   // googleLogin
-  Future<void>googleLogin()async{
+  Future<void> _googleLogin() async {
+    final vm = context.read<LoginViewModel>();
 
-    try{
-        final result = await _auth.googlelogin(context: context);
+    final outcome = await vm.loginWithGoogle(context: context);
 
-        if(result != null){
-          if(result.roles.contains("seller") && result.roles.contains("buyer")){
+    if (outcome.message != null) {
+      Toast.showWarning(
+        outcome.message!,
+        context,
+        Icon(Icons.warning_amber_outlined),
+      );
+      return;
+    }
 
-            await _checkActiveRole(result);
-           return;
-           
-          }
-          
-          if(result.roles.contains("buyer")){
-             _goTo(const UserPage());
-             return;
-          }
-        }
-    }catch(e){
-        Toast.showWarning(e.toString().replaceFirst('Exception: ', ''),context,Icon(Icons.warning_amber_outlined));
+    final result = outcome.user;
+
+    if (result != null) {
+      if (result.roles.contains("seller") &&
+          result.roles.contains("buyer")) {
+        await _checkActiveRole(result);
+        return;
+      }
+
+      if (result.roles.contains("buyer")) {
+        _goTo(const UserPage());
+        return;
+      }
     }
   }
-  
-  void _goTo(Widget page){
+
+  void _goTo(Widget page) {
     Navigator.pushReplacement(context, CupertinoPageRoute(builder: (_) => page));
-  }
-
-  void clearfield(){
-    emailController.clear();
-    passwordController.clear();
-  }
-
-  @override
-  void initState(){
-    super.initState();
-  }
-
-  @override
-  void dispose(){
-    super.dispose();
-    emailController.dispose();
-    passwordController.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context).colorScheme;
+    final vm = context.watch<LoginViewModel>();
 
-   
+    final theme = Theme.of(context).colorScheme;
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
@@ -205,21 +187,11 @@ class _LoginPageState extends State<LoginPage> {
 
                     // TextField
                     TextField(
-                      controller: emailController,
-                      onChanged: (value) {
-                        if(value.trim().isEmpty){
-                          setState(() {
-                            emailError = "Please enter your email";
-                          });
-                        }else{
-                          setState(() {
-                            emailError = null;
-                          });
-                        }
-                      },
+                      controller: vm.emailController,
+                      onChanged: vm.onEmailChanged,
                       keyboardType: TextInputType.emailAddress,
                       decoration: InputDecoration(
-                        errorText: emailError,
+                        errorText: vm.emailError,
                         labelText: "Email Address",
                         prefixIcon: Icon(Icons.email_outlined),
                       ),
@@ -228,23 +200,13 @@ class _LoginPageState extends State<LoginPage> {
                     const SizedBox(height: 15),
                     
                     TextField(
-                      controller: passwordController,
+                      controller: vm.passwordController,
                       obscureText: isShowPassword,
-                      onChanged: (value) {
-                        if(value.trim().isEmpty){
-                          setState(() {
-                            passworError = "Please enter your password";
-                          });
-                        }else{
-                          setState(() {
-                            passworError = null;
-                          });
-                        }
-                      },
+                      onChanged: vm.onPasswordChanged,
                       textInputAction: TextInputAction.go,
                       onSubmitted: (value) {},
                       decoration: InputDecoration(
-                        errorText: passworError,
+                        errorText: vm.passwordError,
                         labelText: "Password",
                         prefixIcon: Icon(Icons.password_outlined),
                         suffixIcon: IconButton(
@@ -287,7 +249,7 @@ class _LoginPageState extends State<LoginPage> {
                             width: double.infinity,
                             height: 50,
                             child: ElevatedButton(
-                              onPressed: loginAccount,
+                              onPressed: _loginAccount,
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
@@ -345,7 +307,7 @@ class _LoginPageState extends State<LoginPage> {
                           child: InkWell(
                             focusColor: theme.primary,
                             borderRadius: BorderRadius.circular(25),
-                            onTap: googleLogin,
+                            onTap: _googleLogin,
                             child: Container(
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(15),

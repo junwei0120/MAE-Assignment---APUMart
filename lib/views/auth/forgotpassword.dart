@@ -1,81 +1,71 @@
-// ignore_for_file: avoid_print, use_build_context_synchronously
+// ignore_for_file: use_build_context_synchronously
 
+import 'package:provider/provider.dart';
+
+import 'package:apumart/viewmodels/auth/forgot_password_viewmodel.dart';
+import 'package:apumart/services/authentication/auth_service.dart';
 import 'package:apumart/widgets/toast.dart';
 import 'package:apumart/views/auth/login_page.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-class ForgotPasswordPage extends StatefulWidget {
+class ForgotPasswordPage extends StatelessWidget {
   const ForgotPasswordPage({super.key});
 
   @override
-  State<ForgotPasswordPage> createState() => _ForgotPasswordPageState();
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (_) => ForgotPasswordViewModel(AuthService()),
+      child: const _ForgotPasswordView(),
+    );
+  }
 }
 
-class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
-  final TextEditingController emailController = TextEditingController();
+class _ForgotPasswordView extends StatefulWidget {
+  const _ForgotPasswordView();
 
-  String? emailError;
+  @override
+  State<_ForgotPasswordView> createState() => _ForgotPasswordViewState();
+}
 
-  String isType = '';
-
+class _ForgotPasswordViewState extends State<_ForgotPasswordView> {
   bool ispressed = false;
 
-  Future<void>sendResetLink()async{
-    
-    if(emailController.text.trim().isEmpty){
-      Toast.showNotification("Email can not empty!",context,);
-    }else{
+  Future<void> _sendResetLink() async {
+    final vm = context.read<ForgotPasswordViewModel>();
 
-        final cancel = Toast.showLoadingToast(context);
+    if (vm.isEmailEmpty) {
+      Toast.showNotification("Email can not empty!", context,);
+      return;
+    }
 
-      try{
-        await FirebaseAuth.instance.sendPasswordResetEmail(email: emailController.text);
-        
-        Toast.showSuccess("Please check your email!",context,Icon(Icons.done));
+    final cancel = Toast.showLoadingToast(context);
+
+    try {
+      final outcome = await vm.sendResetLink();
+
+      if (outcome.sent) {
+        Toast.showSuccess("Please check your email!", context, Icon(Icons.done));
 
         cancel();
 
+        vm.clearEmail();
+      } else {
+        Toast.showError(outcome.errorCode!, context, Icon(Icons.error));
+      }
+    } finally {
+      if (mounted) {
         setState(() {
-          emailController.clear();
-          isType = '';
+          cancel();
         });
-
-      }on FirebaseAuthException catch(e){
-        print("Firebase Error Code: ${e.code}");
-        print("Firebase Error Message: ${e.message}");
-        
-
-        switch (e.code) {
-          case 'user-not-found':
-            // throw Exception("User not found.");
-             Toast.showError(e.code, context, Icon(Icons.error));
-
-
-          case 'invalid-email':
-            // throw Exception("Invalid email address.");
-              Toast.showError(e.code, context, Icon(Icons.error));
-
-          default:
-             throw Exception(e.message ?? "Login failed.");           
-        }
-      }finally{
-        if(mounted){
-          setState(() {
-            cancel();
-          });
-        }
       }
     }
-
-
   }
-  
-  void backToLogin(){
-   Navigator.pop(context, const LoginPage());
+
+  void backToLogin() {
+    Navigator.pop(context, const LoginPage());
   }
-  
+
   void goTo(Widget page) {
     Navigator.pushAndRemoveUntil(
       context,
@@ -85,18 +75,9 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   }
 
   @override
-  void initState() {
-    super.initState();
-  }
-
-  @override
-  void dispose() {
-    emailController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final vm = context.watch<ForgotPasswordViewModel>();
+
     final theme = Theme.of(context).colorScheme;
 
     return Scaffold(
@@ -156,33 +137,19 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                   const SizedBox(height: 15),
 
                   TextField(
-                    controller: emailController,
-                    onChanged: (value) {
-                      if (value.trim().isEmpty) {
-                        setState(() {
-                          emailError = "Please enter your email";
-                        });
-                      } else {
-                        setState(() {
-                          emailError = null;
-                          isType = value.trim();
-                        });
-                      }
-                    },
+                    controller: vm.emailController,
+                    onChanged: vm.onEmailChanged,
                     keyboardType: TextInputType.emailAddress,
                     decoration: InputDecoration(
-                      errorText: emailError,
+                      errorText: vm.emailError,
                       hintText: "Email address",
                       // labelText: "Email address",
                       prefixIcon: Icon(Icons.email_outlined),
-                      suffixIcon: isType.isEmpty
+                      suffixIcon: vm.isType.isEmpty
                           ? null
                           : IconButton(
                               onPressed: () {
-                                emailController.clear();
-                                setState(() {
-                                  isType = '';
-                                });
+                                vm.clearEmail();
                               },
                               icon: Icon(Icons.clear),
                             ),
@@ -202,7 +169,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                           width: double.infinity,
                           height: 55,
                           child: ElevatedButton(
-                            onPressed: sendResetLink,
+                            onPressed: _sendResetLink,
                             child: Text("Send Reset Link"),
                           ),
                         ),

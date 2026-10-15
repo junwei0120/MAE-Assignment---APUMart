@@ -183,6 +183,40 @@ class AuthService {
     }
   }
 
+  // send password reset link (forgot password flow)
+  Future<void> sendPasswordResetEmail({required String email}) async {
+    await _auth.sendPasswordResetEmail(email: email);
+  }
+
+  // resend verification email for the signed-in user
+  Future<bool> resendVerificationEmail() async {
+    final user = _auth.currentUser;
+
+    if (user == null) {
+      return false;
+    }
+
+    await user.sendEmailVerification();
+
+    return true;
+  }
+
+  // reload current user and check email verified status
+  Future<bool> checkEmailVerified() async {
+    final user = _auth.currentUser;
+
+    if (user == null) {
+      return false;
+    }
+
+    await user.reload();
+
+    return _auth.currentUser?.emailVerified ?? false;
+  }
+
+  // email of the signed-in user
+  String get currentUserEmail => _auth.currentUser?.email ?? '';
+
   // logout
   Future<void> logout() async {
     try {

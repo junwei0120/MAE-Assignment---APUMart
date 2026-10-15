@@ -1,41 +1,65 @@
-// ignore_for_file: avoid_print, use_build_context_synchronously
+// ignore_for_file: use_build_context_synchronously
 
-import 'dart:async';
+import 'package:provider/provider.dart';
 
+import 'package:apumart/viewmodels/auth/resend_email_viewmodel.dart';
 import 'package:apumart/widgets/toast.dart';
 import 'package:apumart/services/authentication/auth_service.dart';
 import 'package:apumart/views/auth/register_page.dart';
 import 'package:apumart/views/buyer/user_page.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-class ResendEmailPage extends StatefulWidget {
+class ResendEmailPage extends StatelessWidget {
   const ResendEmailPage({super.key});
 
   @override
-  State<ResendEmailPage> createState() => _ResendEmailPageState();
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (_) => ResendEmailViewModel(AuthService()),
+      child: const _ResendEmailView(),
+    );
+  }
 }
 
-class _ResendEmailPageState extends State<ResendEmailPage> {
-  final User? user = FirebaseAuth.instance.currentUser;
+class _ResendEmailView extends StatefulWidget {
+  const _ResendEmailView();
 
-  final AuthService _auth = AuthService();
+  @override
+  State<_ResendEmailView> createState() => _ResendEmailViewState();
+}
 
-  bool canResend = false;
+class _ResendEmailViewState extends State<_ResendEmailView> {
+  late final ResendEmailViewModel _vm;
 
-  int countdown = 2;
+  @override
+  void initState() {
+    super.initState();
 
-  Timer? verifyTimer;
+    _vm = context.read<ResendEmailViewModel>();
+    _vm.addListener(_onVmChanged);
+  }
 
-  Timer? countdownTimer;
+  void _onVmChanged() {
+    if (_vm.emailVerified) {
+      _vm.removeListener(_onVmChanged);
+
+      _goTo(const UserPage());
+    }
+  }
+
+  @override
+  void dispose() {
+    _vm.removeListener(_onVmChanged);
+    super.dispose();
+  }
 
   //delete Account
   Future<void> deleteUserVerified() async {
-    countdownTimer?.cancel();
+    _vm.cancelCountdown();
 
     final cancel = Toast.showLoadingToast(context);
-    await _auth.deleteUserAccount();
+    await _vm.deleteAccount();
     cancel();
 
     _goTo(const RegisterPage());
@@ -65,7 +89,7 @@ class _ResendEmailPageState extends State<ResendEmailPage> {
 
   // resend email
   Future<void> resendEmail() async {
-    if (!canResend) return;
+    if (!_vm.canResend) return;
 
     final cancel = Toast.showLoadingToast(context);
 
@@ -74,30 +98,24 @@ class _ResendEmailPageState extends State<ResendEmailPage> {
     });
 
     try {
-      if (user != null) {
-        await user!.sendEmailVerification();
+      final status = await _vm.resendEmail();
 
-        setState(() {
-          canResend = false;
-        });
-
-        startCountDown();
-
-        Toast.showSuccess(
-          "Verification email sent!",
-          context,
-          Icon(Icons.done),
-        );
-      } else {
-        await Future.delayed(const Duration(seconds: 5));
-        Toast.showError(
-          "Email sent fail please register again!",
-          context,
-          Icon(Icons.error),
-        );
+      switch (status) {
+        case ResendStatus.sent:
+          Toast.showSuccess(
+            "Verification email sent!",
+            context,
+            Icon(Icons.done),
+          );
+        case ResendStatus.noUser:
+          Toast.showError(
+            "Email sent fail please register again!",
+            context,
+            Icon(Icons.error),
+          );
+        case ResendStatus.failed:
+          break;
       }
-    } catch (e) {
-      print("can not resend $e");
     } finally {
       if (mounted) {
         setState(() {
@@ -105,73 +123,6 @@ class _ResendEmailPageState extends State<ResendEmailPage> {
         });
       }
     }
-  }
-
-  //auto check email verified
-  Future<void> checkEmailVerified() async {
-    try {
-      final currentUser = FirebaseAuth.instance.currentUser;
-
-      if (currentUser == null) {
-        return;
-      }
-
-      await currentUser.reload();
-
-      // get refresed user again
-      final refreshed = FirebaseAuth.instance.currentUser;
-
-      if (!mounted) return;
-
-      if (refreshed!.emailVerified == true) {
-        verifyTimer!.cancel();
-        countdownTimer!.cancel();
-
-        _goTo(const UserPage());
-      }
-    } catch (e) {
-      print("Check email verification error: $e");
-    }
-  }
-
-  // count donw
-  void startCountDown() {
-    countdown = 60;
-    canResend = false;
-
-    countdownTimer?.cancel();
-
-    countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) return;
-
-      setState(() {
-        if (countdown > 0) {
-          countdown--;
-        } else {
-          canResend = true;
-          timer.cancel();
-        }
-      });
-    });
-  }
-
-  @override
-  void initState() {
-    super.initState();
-
-    startCountDown();
-
-    verifyTimer = Timer.periodic(
-      const Duration(seconds: 4),
-      (_) => checkEmailVerified(),
-    );
-  }
-
-  @override
-  void dispose() {
-    countdownTimer?.cancel();
-    verifyTimer?.cancel();
-    super.dispose();
   }
 
   void _goTo(Widget page) {
@@ -184,9 +135,11 @@ class _ResendEmailPageState extends State<ResendEmailPage> {
 
   @override
   Widget build(BuildContext context) {
+    final vm = context.watch<ResendEmailViewModel>();
+
     final theme = Theme.of(context).colorScheme;
 
-    final userEmail = user?.email ?? '';
+    final userEmail = vm.userEmail;
 
     return Scaffold(
       body: Stack(
@@ -324,7 +277,7 @@ class _ResendEmailPageState extends State<ResendEmailPage> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(
-                              canResend ? "00:00" : "$countdown",
+                              vm.canResend ? "00:00" : "${vm.countdown}",
                               style: TextStyle(
                                 color: theme.onPrimary,
                                 fontSize: 35,
@@ -343,7 +296,7 @@ class _ResendEmailPageState extends State<ResendEmailPage> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 25),
                     child: InkWell(
-                      onTap: canResend ? resendEmail : null,
+                      onTap: vm.canResend ? resendEmail : null,
                       borderRadius: BorderRadius.circular(25),
                       child: Container(
                         width: double.infinity,
@@ -359,7 +312,7 @@ class _ResendEmailPageState extends State<ResendEmailPage> {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              canResend
+                              vm.canResend
                                   ? Icon(
                                       Icons.refresh_outlined,
                                       color: theme.primary,
@@ -374,7 +327,7 @@ class _ResendEmailPageState extends State<ResendEmailPage> {
                                     ),
                               const SizedBox(width: 10),
                               Text(
-                                canResend ? "Resend Email" : "Please wait...",
+                                vm.canResend ? "Resend Email" : "Please wait...",
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   color: theme.primary,
