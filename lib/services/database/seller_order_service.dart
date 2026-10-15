@@ -1,0 +1,305 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:apumart/services/notification/order_notification_service.dart';
+
+class SellerOrderService {
+  SellerOrderService._();
+
+  static Future<void> reviewReturnRefundRequest({
+    required String orderId,
+    required String decision,
+  }) async {
+    final seller = FirebaseAuth.instance.currentUser;
+    if (seller == null) throw StateError('Sign in to manage seller orders.');
+    if (!{'approved', 'rejected'}.contains(decision)) {
+      throw ArgumentError.value(decision, 'decision');
+    }
+
+    final order = FirebaseFirestore.instance.collection('orders').doc(orderId);
+    await FirebaseFirestore.instance.runTransaction((transaction) async {
+      final snapshot = await transaction.get(order);
+      final data = snapshot.data();
+      if (!snapshot.exists || data == null) {
+        throw StateError('Order not found.');
+      }
+      if (data['returnRequestStatus'] != 'pending') {
+        throw StateError('There is no pending return/refund request.');
+      }
+      final rawItems = data['items'];
+      final sellerOwnsItem =
+          rawItems is List &&
+          rawItems.whereType<Map>().any(
+            (item) => item['sellerId'] == seller.uid,
+          );
+      if (!sellerOwnsItem) {
+        throw StateError('This order does not contain your products.');
+      }
+
+      transaction.update(order, {
+        'returnRequestStatus': decision,
+        'returnReviewedBy': seller.uid,
+        'returnReviewedAt': FieldValue.serverTimestamp(),
+      });
+      final buyerId = data['buyerId']?.toString() ?? '';
+      OrderNotificationService.addToTransaction(
+        transaction,
+        userId: buyerId,
+        title:
+            'Return/refund request ${decision == 'approved' ? 'approved' : 'rejected'}',
+        message:
+            'The seller ${decision == 'approved' ? 'approved' : 'rejected'} your request for order $orderId.',
+        orderId: orderId,
+      );
+    });
+  }
+
+  static Future<void> confirmPaymentReceived(String orderId) async {
+    final seller = FirebaseAuth.instance.currentUser;
+    if (seller == null) throw StateError('Sign in to manage seller orders.');
+
+    final order = FirebaseFirestore.instance.collection('orders').doc(orderId);
+    await FirebaseFirestore.instance.runTransaction((transaction) async {
+      final snapshot = await transaction.get(order);
+      final data = snapshot.data();
+      if (!snapshot.exists || data == null) {
+        throw StateError('Order not found.');
+      }
+      if (data['status'] == 'cancelled') {
+        throw StateError('This order has been cancelled.');
+      }
+      if (data['paymentStatus'] == 'paid') {
+        throw StateError('This order is already marked as paid.');
+      }
+      final rawItems = data['items'];
+      if (rawItems is! List) throw StateError('Order has no items.');
+      var foundSellerItems = false;
+      final stockByVariant = <(String, int), int>{};
+      final updatedItems = rawItems.map((rawItem) {
+        if (rawItem is! Map) return rawItem;
+        final item = Map<String, dynamic>.from(rawItem);
+        final productId = item['productId']?.toString() ?? '';
+        final variantValue = item['variantIndex'];
+        final variantIndex = variantValue is num ? variantValue.toInt() : 0;
+        final quantityValue = item['quantity'];
+        final quantity = quantityValue is num ? quantityValue.toInt() : 1;
+        if (item['sellerId'] == seller.uid) {
+          foundSellerItems = true;
+          if (item['shippingStatus'] == 'to_receive') {
+            throw StateError('This package has already been shipped.');
+          }
+          if (item['stockDeducted'] != true) {
+            if (productId.isEmpty) {
+              throw StateError('An order item is missing its product ID.');
+            }
+            if (quantity > 0) {
+              final key = (productId, variantIndex);
+              stockByVariant.update(
+                key,
+                (current) => current + quantity,
+                ifAbsent: () => quantity,
+              );
+            }
+            item['stockDeducted'] = true;
+          }
+          item['shippingStatus'] = 'to_ship';
+          item['readyToShipAt'] = Timestamp.now();
+        }
+        return item;
+      }).toList();
+      if (!foundSellerItems) {
+        throw StateError('This order does not contain your products.');
+      }
+      final allStockDeducted = updatedItems.whereType<Map>().every(
+        (item) => item['stockDeducted'] == true,
+      );
+
+      final productReferences =
+          <String, DocumentReference<Map<String, dynamic>>>{};
+      for (final key in stockByVariant.keys) {
+        productReferences.putIfAbsent(
+          key.$1,
+          () => FirebaseFirestore.instance.collection('products').doc(key.$1),
+        );
+      }
+      final productSnapshots =
+          <String, DocumentSnapshot<Map<String, dynamic>>>{};
+      for (final entry in productReferences.entries) {
+        productSnapshots[entry.key] = await transaction.get(entry.value);
+      }
+
+      final updatedProducts = <String, Map<String, dynamic>>{};
+      for (final entry in stockByVariant.entries) {
+        final (productId, variantIndex) = entry.key;
+        final productSnapshot = productSnapshots[productId]!;
+        final productData = productSnapshot.data();
+        if (!productSnapshot.exists || productData == null) {
+          throw StateError('Cannot verify stock for a product in this order.');
+        }
+        final updatedData = updatedProducts.putIfAbsent(
+          productId,
+          () => Map<String, dynamic>.from(productData),
+        );
+        final rawAttributes = updatedData['attributes'];
+        if (rawAttributes is List && rawAttributes.isNotEmpty) {
+          if (variantIndex < 0 || variantIndex >= rawAttributes.length) {
+            throw StateError('Cannot find a product option for this order.');
+          }
+          final attributes = rawAttributes.map((rawAttribute) {
+            if (rawAttribute is! Map) return rawAttribute;
+            return Map<String, dynamic>.from(rawAttribute);
+          }).toList();
+          final attribute = attributes[variantIndex];
+          if (attribute is! Map<String, dynamic>) {
+            throw StateError('Cannot verify stock for a product option.');
+          }
+          final availableValue = attribute['stock'];
+          final available = availableValue is num ? availableValue.toInt() : 0;
+          if (entry.value > available) {
+            throw StateError(
+              'Only $available item(s) remain for this product option.',
+            );
+          }
+          attribute['stock'] = available - entry.value;
+          updatedData['attributes'] = attributes;
+          final totalStock = attributes.fold<int>(0, (total, raw) {
+            if (raw is! Map || raw['stock'] is! num) return total;
+            return total + (raw['stock'] as num).toInt();
+          });
+          updatedData['totalStock'] = totalStock;
+          updatedData['isAvailable'] = totalStock > 0;
+        } else {
+          final availableValue = updatedData['totalStock'];
+          final available = availableValue is num ? availableValue.toInt() : 0;
+          if (entry.value > available) {
+            throw StateError('Only $available item(s) remain in stock.');
+          }
+          final remaining = available - entry.value;
+          updatedData['totalStock'] = remaining;
+          updatedData['isAvailable'] = remaining > 0;
+        }
+      }
+
+      transaction.update(order, {
+        'items': updatedItems,
+        'paymentStatus': 'paid',
+        'paidAt': FieldValue.serverTimestamp(),
+        'paymentConfirmedBy': seller.uid,
+        'paymentConfirmedAt': FieldValue.serverTimestamp(),
+        'paymentConfirmationMethod': 'seller_manual',
+        'stockDeducted': allStockDeducted,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      final buyerId = data['buyerId']?.toString() ?? '';
+      OrderNotificationService.addToTransaction(
+        transaction,
+        userId: buyerId,
+        title: 'Payment confirmed',
+        message: 'The seller confirmed payment for order $orderId.',
+        orderId: orderId,
+      );
+      for (final entry in updatedProducts.entries) {
+        transaction.update(productReferences[entry.key]!, {
+          ...entry.value,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+    });
+  }
+
+  static Future<void> markReadyToShip(String orderId) async {
+    final seller = FirebaseAuth.instance.currentUser;
+    if (seller == null) throw StateError('Sign in to manage seller orders.');
+
+    final order = FirebaseFirestore.instance.collection('orders').doc(orderId);
+    await FirebaseFirestore.instance.runTransaction((transaction) async {
+      final snapshot = await transaction.get(order);
+      final data = snapshot.data();
+      if (!snapshot.exists || data == null) {
+        throw StateError('Order not found.');
+      }
+      if (data['status'] == 'cancelled') {
+        throw StateError('This order has been cancelled.');
+      }
+      if (data['paymentStatus'] != 'paid') {
+        throw StateError('This order cannot ship until payment is confirmed.');
+      }
+
+      final rawItems = data['items'];
+      if (rawItems is! List) throw StateError('Order has no items.');
+      var foundSellerItems = false;
+      final updatedItems = rawItems.map((rawItem) {
+        if (rawItem is! Map) return rawItem;
+        final item = Map<String, dynamic>.from(rawItem);
+        if (item['sellerId'] == seller.uid) {
+          foundSellerItems = true;
+          if (item['shippingStatus'] == 'to_receive') {
+            throw StateError('This package has already been shipped.');
+          }
+          item['shippingStatus'] = 'to_ship';
+        }
+        return item;
+      }).toList();
+
+      if (!foundSellerItems) {
+        throw StateError('This order does not contain your products.');
+      }
+      transaction.update(order, {
+        'items': updatedItems,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  static Future<void> markShipped(String orderId) async {
+    final seller = FirebaseAuth.instance.currentUser;
+    if (seller == null) throw StateError('Sign in to manage seller orders.');
+
+    final order = FirebaseFirestore.instance.collection('orders').doc(orderId);
+    await FirebaseFirestore.instance.runTransaction((transaction) async {
+      final snapshot = await transaction.get(order);
+      final data = snapshot.data();
+      if (!snapshot.exists || data == null) {
+        throw StateError('Order not found.');
+      }
+      if (data['status'] == 'cancelled') {
+        throw StateError('This order has been cancelled.');
+      }
+      if (data['paymentStatus'] != 'paid') {
+        throw StateError('Confirm payment before shipping this order.');
+      }
+
+      final rawItems = data['items'];
+      if (rawItems is! List) throw StateError('Order has no items.');
+      var foundSellerItems = false;
+      final updatedItems = rawItems.map((rawItem) {
+        if (rawItem is! Map) return rawItem;
+        final item = Map<String, dynamic>.from(rawItem);
+        if (item['sellerId'] == seller.uid) {
+          foundSellerItems = true;
+          if (item['shippingStatus'] != 'to_ship') {
+            throw StateError('Mark the package ready to ship first.');
+          }
+          item['shippingStatus'] = 'to_receive';
+          item['shippedAt'] = Timestamp.now();
+        }
+        return item;
+      }).toList();
+
+      if (!foundSellerItems) {
+        throw StateError('This order does not contain your products.');
+      }
+      transaction.update(order, {
+        'items': updatedItems,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      final buyerId = data['buyerId']?.toString() ?? '';
+      OrderNotificationService.addToTransaction(
+        transaction,
+        userId: buyerId,
+        title: 'Your order has shipped',
+        message: 'The seller marked order $orderId as shipped.',
+        orderId: orderId,
+      );
+    });
+  }
+}

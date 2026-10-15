@@ -1,10 +1,10 @@
 import 'package:apumart/firebase_options.dart';
-import 'package:apumart/services/navigator_key.dart';
-import 'package:apumart/services/notification_service.dart';
-import 'package:apumart/theme/dark_maode.dart';
-import 'package:apumart/theme/light_mode.dart';
-import 'package:apumart/theme/theme_mode.dart';
-import 'package:apumart/widgets/connection.dart';
+import 'package:apumart/core/routes/navigator_key.dart';
+import 'package:apumart/services/notification/notification_service.dart';
+import 'package:apumart/core/themes/dark_maode.dart';
+import 'package:apumart/core/themes/light_mode.dart';
+import 'package:apumart/core/themes/theme_mode.dart';
+import 'package:apumart/views/shared/connection.dart';
 import 'package:bot_toast/bot_toast.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
