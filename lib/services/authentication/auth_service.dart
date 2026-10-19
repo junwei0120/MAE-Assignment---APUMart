@@ -11,6 +11,7 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -131,6 +132,10 @@ class AuthService {
         await _notificationService.getAndSaveAndroidToken();
         }
 
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool('allowSessionRestore', true);
+        
+
       // convert firestore data to UserModel get data
       final UserModel user = UserModel(
         uid: data['uid'] ?? firebaseUser.uid,
@@ -227,6 +232,10 @@ class AuthService {
       // }
 
       await _notificationService.removeCurrentDeviceToken();
+      
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('allowSessionRestore', false);
+
       await _notificationService.stopListeningToNotifications();
 
       await _auth.signOut();

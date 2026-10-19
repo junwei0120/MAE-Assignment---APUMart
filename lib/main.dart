@@ -4,6 +4,7 @@ import 'package:apumart/services/notification/notification_service.dart';
 import 'package:apumart/core/themes/dark_maode.dart';
 import 'package:apumart/core/themes/light_mode.dart';
 import 'package:apumart/core/themes/theme_mode.dart';
+import 'package:apumart/services/session_service.dart';
 import 'package:apumart/views/shared/connection.dart';
 import 'package:bot_toast/bot_toast.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -20,7 +21,8 @@ void main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-
+  await checkSessionOnStartup();
+  
   await GoogleSignIn.instance.initialize();
 
   await NotificationService().initialize();
