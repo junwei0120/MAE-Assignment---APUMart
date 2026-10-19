@@ -206,10 +206,8 @@ class _UCartPageState extends State<UCartPage> {
                   ],
                 ),
               ),
-              SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+             Padding(
+                  padding: const EdgeInsets.only(bottom: 110,left: 10,right: 10),
                   child: Column(
                     children: [
                       Row(
@@ -255,8 +253,7 @@ class _UCartPageState extends State<UCartPage> {
                       ),
                     ],
                   ),
-                ),
-              ),
+                ),         
             ],
           );
         },
