@@ -1,5 +1,7 @@
 import 'dart:ui';
+
 import 'package:animations/animations.dart';
+import 'package:apumart/services/database/chat_service.dart';
 import 'package:apumart/widgets/seller_navigation_bar.dart';
 import 'package:apumart/views/seller/seller_add_product_page.dart';
 import 'package:apumart/views/seller/seller_home_page.dart';
@@ -32,6 +34,7 @@ class _SellerPageState extends State<SellerPage> {
   late final Stream<DocumentSnapshot<Map<String, dynamic>>>
   _sellerDocumentStream;
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _notificationStream;
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _chatStream;
 
   int currentIndex = 0;
 
@@ -66,6 +69,7 @@ class _SellerPageState extends State<SellerPage> {
         .collection("items")
         .where('isRead', isEqualTo: false)
         .snapshots();
+    _chatStream = ChatService().getMyChats();
   }
 
   @override
@@ -148,23 +152,23 @@ class _SellerPageState extends State<SellerPage> {
                         margin: EdgeInsets.only(left: 5),
                         child: OpenContainer(
                           transitionDuration: const Duration(milliseconds: 500),
-                      
+
                           // Shape of the profile button
                           closedShape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(100),
                           ),
                           closedElevation: 0,
                           openElevation: 0,
-                      
+
                           // Shape after opening
                           openShape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(50),
                           ),
-                      
+
                           // Don't let OpenContainer add its own background
                           closedColor: Colors.transparent,
                           openColor: Colors.transparent,
-                      
+
                           // Small profile button
                           closedBuilder: (context, openContainer) {
                             return Container(
@@ -183,7 +187,7 @@ class _SellerPageState extends State<SellerPage> {
                                       memCacheWidth: 300,
                                       memCacheHeight: 300,
                                       fit: BoxFit.cover,
-                      
+
                                       placeholder: (context, url) {
                                         return Center(
                                           child: SizedBox(
@@ -196,7 +200,7 @@ class _SellerPageState extends State<SellerPage> {
                                           ),
                                         );
                                       },
-                      
+
                                       errorWidget: (context, url, error) {
                                         return Icon(
                                           Icons.person_rounded,
@@ -212,7 +216,7 @@ class _SellerPageState extends State<SellerPage> {
                                     ),
                             );
                           },
-                      
+
                           // Page that opens
                           openBuilder: (context, closeContainer) {
                             return const SProfilePage();
@@ -220,20 +224,34 @@ class _SellerPageState extends State<SellerPage> {
                         ),
                       ),
 
-                      SizedBox(width: 10,),
+                      SizedBox(width: 10),
 
-                       // user and shop Name-----------------------------------------------------
+                      // user and shop Name-----------------------------------------------------
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text("$shopName",style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: theme.primary),),
-                          Text("$userName",style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: theme.primary),),
+                          Text(
+                            "$shopName",
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: theme.primary,
+                            ),
+                          ),
+                          Text(
+                            "$userName",
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: theme.primary,
+                            ),
+                          ),
                         ],
-                      )
+                      ),
                     ],
                   );
                 },
-              ), 
+              ),
             ],
           ),
         ),
@@ -243,7 +261,6 @@ class _SellerPageState extends State<SellerPage> {
             stream: _notificationStream,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
-
                 return const Icon(Icons.error, color: Colors.red);
               }
 
@@ -255,7 +272,7 @@ class _SellerPageState extends State<SellerPage> {
                 );
               }
 
-               final docs = snapshot.data?.docs ?? [];
+              final docs = snapshot.data?.docs ?? [];
 
               final notificationDocs = docs.where((doc) {
                 final data = doc.data();
@@ -267,7 +284,7 @@ class _SellerPageState extends State<SellerPage> {
               //List<QueryDocumentSnapshot<Map<String, dynamic>>>
               final nitificaitiondata = notificationDocs;
 
-               //final quertdata = snapshot.data;
+              //final quertdata = snapshot.data;
 
               return Padding(
                 padding: const EdgeInsets.only(right: 5),
@@ -277,12 +294,17 @@ class _SellerPageState extends State<SellerPage> {
                     IconButton(
                       onPressed: () {
                         Navigator.push(
-                          context, 
-                          CupertinoPageRoute(builder: (_)=> NotificationHisPage(notificationData: nitificaitiondata)));
+                          context,
+                          CupertinoPageRoute(
+                            builder: (_) => NotificationHisPage(
+                              notificationData: nitificaitiondata,
+                            ),
+                          ),
+                        );
                       },
                       icon: const Icon(Icons.notifications_outlined, size: 30),
                     ),
-                
+
                     if (length > 0)
                       Positioned(
                         right: 5,
@@ -339,7 +361,6 @@ class _SellerPageState extends State<SellerPage> {
         ),
       ),
 
-
       // change navigation bar page
       body: PageTransitionSwitcher(
         duration: const Duration(milliseconds: 380),
@@ -363,9 +384,29 @@ class _SellerPageState extends State<SellerPage> {
         ),
       ),
 
-      bottomNavigationBar: SellerNavigationBarPage(
-        currentIndex: currentIndex,
-        onDestinationSelected: _showPage,
+      
+      bottomNavigationBar: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: _chatStream,
+        builder: (context, chatSnapShot) {
+          final messageCount =
+              chatSnapShot.data?.docs.fold<int>(0, (total, chat) {
+                final unreadCounts = chat.data()['unreadCount'];
+                final unreadCount = unreadCounts is Map
+                    ? unreadCounts[user!.uid]
+                    : null;
+                return total + (unreadCount is num ? unreadCount.toInt() : 0);
+              }) ??
+              0;
+          return SellerNavigationBarPage(
+            currentIndex: currentIndex,
+            messageCount: messageCount,
+            onDestinationSelected: (value) {
+              setState(() {
+                currentIndex = value;
+              });
+            },
+          );
+        },
       ),
     );
   }

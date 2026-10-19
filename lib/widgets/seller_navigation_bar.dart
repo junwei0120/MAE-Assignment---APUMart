@@ -7,12 +7,46 @@ import 'package:flutter/material.dart';
 class SellerNavigationBarPage extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onDestinationSelected;
+    final int messageCount;
 
   const SellerNavigationBarPage({
     super.key,
     required this.currentIndex,
     required this.onDestinationSelected,
+    required this.messageCount,
   });
+
+   Widget _countedIcon(IconData icon, int count, Color color) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Icon(icon, color: color),
+        if (count > 0)
+          Positioned(
+            right: -10,
+            top: -8,
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+              decoration: const BoxDecoration(
+                color: Colors.red,
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                count > 99 ? '99+' : count.toString(),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -51,10 +85,11 @@ class SellerNavigationBarPage extends StatelessWidget {
                       label: "Home",
                     ),
                     CurvedNavigationBarItem(
-                      child: Icon(
-                        Icons.message_outlined,
-                        color: theme.primary,
-                      ),
+                      child: _countedIcon(
+                          Icons.message_outlined,
+                          messageCount,
+                          theme.primary,
+                        ),
                       label: "Message",
                     ),
                     CurvedNavigationBarItem(

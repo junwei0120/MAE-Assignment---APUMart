@@ -105,7 +105,6 @@ class _UserPageState extends State<UserPage> {
             stream: _notificationStream,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
-
                 return const Icon(Icons.error, color: Colors.red);
               }
 
@@ -129,7 +128,7 @@ class _UserPageState extends State<UserPage> {
               //List<QueryDocumentSnapshot<Map<String, dynamic>>>
               final nitificaitiondata = notificationDocs;
 
-               //final quertdata = snapshot.data;
+              //final quertdata = snapshot.data;
 
               return Stack(
                 clipBehavior: Clip.none,
@@ -137,8 +136,13 @@ class _UserPageState extends State<UserPage> {
                   IconButton(
                     onPressed: () {
                       Navigator.push(
-                        context, 
-                        CupertinoPageRoute(builder: (_)=> NotificationHisPage(notificationData: nitificaitiondata)));
+                        context,
+                        CupertinoPageRoute(
+                          builder: (_) => NotificationHisPage(
+                            notificationData: nitificaitiondata,
+                          ),
+                        ),
+                      );
                     },
                     icon: const Icon(Icons.notifications_outlined, size: 30),
                   ),
@@ -212,13 +216,13 @@ class _UserPageState extends State<UserPage> {
 
               final profileImage = data['profileImage'];
 
-              final hasProfileImage = 
-              profileImage != null && profileImage['url'] != null;
+              final hasProfileImage =
+                  profileImage != null && profileImage['url'] != null;
 
-              final String? profileImageUrl = 
-              profileImage is Map<String, dynamic>
-                ? profileImage['url'] as String?
-                : null;
+              final String? profileImageUrl =
+                  profileImage is Map<String, dynamic>
+                  ? profileImage['url'] as String?
+                  : null;
 
               return Container(
                 margin: EdgeInsets.only(right: 8),
@@ -341,33 +345,28 @@ class _UserPageState extends State<UserPage> {
         ),
       ),
 
-      bottomNavigationBar:
-          StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      bottomNavigationBar: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: _chatStream,
         builder: (context, chatSnapshot) {
-          final messageCount = chatSnapshot.data?.docs.fold<int>(
-                0,
-                (total, chat) {
-                  final unreadCounts = chat.data()['unreadCount'];
-                  final unreadCount = unreadCounts is Map
-                      ? unreadCounts[user!.uid]
-                      : null;
-                  return total +
-                      (unreadCount is num ? unreadCount.toInt() : 0);
-                },
-              ) ??
+          final messageCount =
+              chatSnapshot.data?.docs.fold<int>(0, (total, chat) {
+                final unreadCounts = chat.data()['unreadCount'];
+                final unreadCount = unreadCounts is Map
+                    ? unreadCounts[user!.uid]
+                    : null;
+                return total + (unreadCount is num ? unreadCount.toInt() : 0);
+              }) ??
               0;
 
           return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: _cartStream,
             builder: (context, cartSnapshot) {
-              final cartCount = cartSnapshot.data?.docs.fold<int>(0, (
-                total,
-                item,
-              ) {
-                final quantity = item.data()['quantity'];
-                return total + (quantity is num ? quantity.toInt() : 1);
-              }) ?? 0;
+              final cartCount =
+                  cartSnapshot.data?.docs.fold<int>(0, (total, item) {
+                    final quantity = item.data()['quantity'];
+                    return total + (quantity is num ? quantity.toInt() : 1);
+                  }) ??
+                  0;
 
               return StreamBuilder<Set<String>>(
                 stream: _favoriteStream,
