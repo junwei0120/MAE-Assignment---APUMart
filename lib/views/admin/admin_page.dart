@@ -1,7 +1,12 @@
-import 'package:apumart/services/authentication/auth_service.dart';
-import 'package:apumart/views/auth/login_page.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:apumart/views/admin/admin_analytics_page.dart';
+import 'package:apumart/views/admin/admin_complaints_page.dart';
+import 'package:apumart/views/admin/admin_dashboard_page.dart';
+import 'package:apumart/views/admin/admin_product_management_page.dart';
+import 'package:apumart/views/admin/admin_seller_applications_page.dart';
+import 'package:apumart/views/admin/admin_user_management_page.dart';
+import 'package:apumart/views/admin/widgets/admin_app_bar.dart';
+import 'package:apumart/views/admin/widgets/admin_design.dart';
+import 'package:apumart/views/admin/widgets/admin_sidebar.dart';
 import 'package:flutter/material.dart';
 
 class AdminPage extends StatefulWidget {
@@ -12,489 +17,188 @@ class AdminPage extends StatefulWidget {
 }
 
 class _AdminPageState extends State<AdminPage> {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
+  int _index = 0;
 
-  final AuthService _auth = AuthService();
+  // Collapse state for desktop
+  bool _isSidebarCollapsed = false;
 
-  static const _suggestedCategories = <String, String>{
-    'books': 'Books',
-    'electronics': 'Electronics',
-    'fashion': 'Fashion',
-    'food-drinks': 'Food & Drinks',
-    'home-living': 'Home & Living',
-    'beauty': 'Beauty',
-    'sports': 'Sports',
-    'stationery': 'Stationery',
-  };
+  static const _titles = [
+    'Dashboard',
+    'Manage Users',
+    'Seller Applications',
+    'Manage Products',
+    'Reports & Complaints',
+    'System Analytics',
+  ];
 
-  Future<void> _addSuggestedCategories() async {
-    try {
-      final categoryCollection = _firestore.collection('category');
-      final existingSnapshot = await categoryCollection.get();
-      final existingNames = <String>{};
-      final existingIds = <String>{};
+  static const _pages = <Widget>[
+    AdminDashboardPage(),
+    AdminUserManagementPage(),
+    AdminSellerApplicationsPage(),
+    AdminProductManagementPage(),
+    AdminComplaintsPage(),
+    AdminAnalyticsPage(),
+  ];
 
-      for (final document in existingSnapshot.docs) {
-        existingIds.add(document.id);
-        final name = document.data()['category']?.toString().trim();
-        if (name != null && name.isNotEmpty) {
-          existingNames.add(name.toLowerCase());
-        }
-      }
-
-      final categoriesToAdd = _suggestedCategories.entries.where((entry) {
-        return !existingIds.contains(entry.key) &&
-            !existingNames.contains(entry.value.toLowerCase());
-      }).toList();
-
-      if (categoriesToAdd.isEmpty) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('All suggested categories already exist'),
-            ),
-          );
-        }
-        return;
-      }
-
-      final batch = _firestore.batch();
-      for (final entry in categoriesToAdd) {
-        batch.set(categoryCollection.doc(entry.key), {'category': entry.value});
-      }
-      await batch.commit();
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Added ${categoriesToAdd.length} categories')),
-        );
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not add categories: $error')),
-        );
-      }
+  void _onSelect(int index) {
+    setState(() => _index = index);
+    if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
+      Navigator.pop(context);
     }
   }
 
-  Future<void> _confirmAddSuggestedCategories() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Add suggested categories?'),
-        content: const Text(
-          'This will add any missing categories: Books, Electronics, Fashion, '
-          'Food & Drinks, Home & Living, Beauty, Sports, and Stationery. '
-          'Existing categories will not be changed.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Add categories'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true) await _addSuggestedCategories();
-  }
-
-  Future<void> _approveApplication(Map<String, dynamic> application) async {
-    final String uid = application['uid'];
-
-    try {
-      // 1. Create / update seller account
-      await _firestore.collection('sellers').doc(uid).set({
-        'uid': uid,
-        'userName': application['userName'] ?? '',
-        'email': application['email'] ?? '',
-        'phone': application['phone'] ?? '',
-        'shopName': application['shopName'] ?? '',
-        'shopAddress': application['shopAddress'] ?? '',
-        'shopDescription': application['shopDescription'] ?? '',
-        'status': 'approved',
-        'accountHealth': 'Excellent',
-        'ratingAverage': 0.0,
-        'followers': 0,
-        'createdAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-
-      // 2. Update seller application
-      await _firestore.collection('sellerApplications').doc(uid).update({
-        'status': 'approved',
-        'approvedAt': FieldValue.serverTimestamp(),
-      });
-
-      // 3. Update user role
-      await _firestore.collection('users').doc(uid).set({
-        'roles': FieldValue.arrayUnion(['seller']),
-      }, SetOptions(merge: true));
-
-      // 4. Create notification history
-      await _createNotification(
-        uid: uid,
-        title: 'Seller Application Approved',
-        body: 'Congratulations! Your seller application has been approved. You can now start selling.',
-        type: 'seller_application_approved',
-      );
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Seller application approved')),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Error: $e')));
-      }
-    }
-  }
-
-  Future<void> _rejectApplication(Map<String, dynamic> application) async {
-    final String uid = application['uid'];
-
-    try {
-      // 1. Update application status
-      await _firestore.collection('sellerApplications').doc(uid).update({
-        'status': 'rejected',
-        'rejectedAt': FieldValue.serverTimestamp(),
-      });
-
-      // 2. Create notification
-      await _createNotification(
-        uid: uid,
-        title: 'Seller Application Rejected',
-        body: 'Your seller application has been rejected. Please check your application details and try again.',
-        type: 'seller_application_rejected',
-      );
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Seller application rejected')),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Error: $e')));
-      }
-    }
-  }
-
-  Future<void> _createNotification({
-    required String uid,
-    required String title,
-    required String body,
-    required String type,
-  }) async {
-    await _firestore
-        .collection('notification')
-        .doc(uid)
-        .collection("items")
-        .add({
-          'uid': uid,
-          'title': title,
-          'message': body,
-          'type': type,
-          'isRead': false,
-          'createdAt': FieldValue.serverTimestamp(),
-        });
-  }
-
-  void _showApplicationDetails(Map<String, dynamic> application) {
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text('Seller Application'),
-          content: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _info('Shop Name', application['shopName']),
-                _info('Username', application['userName']),
-                _info('Email', application['email']),
-                _info('Phone', application['phone']),
-                _info('Shop Address', application['shopAddress']),
-                _info('Description', application['shopDescription']),
-                _info('Status', application['status']),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-              },
-              child: const Text('Close'),
-            ),
-            if (application['status'] == 'pending')
-              TextButton(
-                onPressed: () async {
-                  Navigator.pop(context);
-
-                  await _rejectApplication(application);
-                },
-                child: const Text(
-                  'Reject',
-                  style: TextStyle(color: Colors.red),
-                ),
-              ),
-            if (application['status'] == 'pending')
-              ElevatedButton(
-                onPressed: () async {
-                  Navigator.pop(context);
-
-                  await _approveApplication(application);
-                },
-                child: const Text('Approve'),
-              ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _info(String title, dynamic value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 3),
-          Text(value?.toString() ?? '-'),
-        ],
-      ),
-    );
-  }
-
-  void _showComplaintDetails(String complaintId, Map<String, dynamic> data) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Customer Complaint'),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _info('Issue type', data['category']),
-              _info('From', data['userName']),
-              _info('Email', data['email']),
-              _info('User ID', data['userId']),
-              _info('Complaint', data['message']),
-              _info('Status', data['status']),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Close'),
-          ),
-          if (data['status'] != 'resolved')
-            FilledButton(
-              onPressed: () async {
-                try {
-                  await _firestore
-                      .collection('complaints')
-                      .doc(complaintId)
-                      .update({
-                        'status': 'resolved',
-                        'resolvedAt': FieldValue.serverTimestamp(),
-                      });
-                  if (dialogContext.mounted) Navigator.pop(dialogContext);
-                } catch (error) {
-                  if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Could not update complaint: $error'),
-                    ),
-                  );
-                }
-              },
-              child: const Text('Mark resolved'),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSellerApplications() {
-    return StreamBuilder<QuerySnapshot>(
-      stream: _firestore
-          .collection('sellerApplications')
-          .orderBy('submittedAt', descending: true)
-          .snapshots(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) {
-          return Center(child: Text('Error: ${snapshot.error}'));
-        }
-
-        final applications = snapshot.data?.docs ?? [];
-        if (applications.isEmpty) {
-          return const Center(child: Text('No seller applications'));
-        }
-
-        return ListView.builder(
-          padding: const EdgeInsets.all(16),
-          itemCount: applications.length,
-          itemBuilder: (context, index) {
-            final doc = applications[index];
-            final data = doc.data() as Map<String, dynamic>;
-            final status = data['status'] ?? 'pending';
-            final shopName = data['shopName']?.toString() ?? 'Unknown Shop';
-            return Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              child: ListTile(
-                leading: CircleAvatar(
-                  child: Text(shopName.substring(0, 1).toUpperCase()),
-                ),
-                title: Text(
-                  shopName,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 4),
-                    Text(data['userName'] ?? data['email'] ?? ''),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Status: ${status.toString().toUpperCase()}',
-                      style: TextStyle(
-                        color: status == 'approved'
-                            ? Colors.green
-                            : status == 'rejected'
-                            ? Colors.red
-                            : Colors.orange,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => _showApplicationDetails(data),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Widget _buildComplaints() {
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: _firestore
-          .collection('complaints')
-          .orderBy('createdAt', descending: true)
-          .snapshots(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) {
-          return Center(
-            child: Text('Could not load complaints: ${snapshot.error}'),
-          );
-        }
-
-        final complaints = snapshot.data?.docs ?? [];
-        if (complaints.isEmpty) {
-          return const Center(child: Text('No customer complaints'));
-        }
-
-        return ListView.builder(
-          padding: const EdgeInsets.all(16),
-          itemCount: complaints.length,
-          itemBuilder: (context, index) {
-            final complaint = complaints[index];
-            final data = complaint.data();
-            final status = data['status']?.toString() ?? 'open';
-            return Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              child: ListTile(
-                leading: CircleAvatar(
-                  child: Icon(
-                    status == 'resolved'
-                        ? Icons.check
-                        : Icons.report_problem_outlined,
-                  ),
-                ),
-                title: Text(data['category']?.toString() ?? 'Complaint'),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      data['userName']?.toString().isNotEmpty == true
-                          ? data['userName'].toString()
-                          : data['email']?.toString() ?? 'APUMart user',
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      data['message']?.toString() ?? '',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-                    Text('Status: ${status.toUpperCase()}'),
-                  ],
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => _showComplaintDetails(complaint.id, data),
-              ),
-            );
-          },
-        );
-      },
-    );
+  void _toggleSidebar() {
+    setState(() {
+      _isSidebarCollapsed = !_isSidebarCollapsed;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Admin'),
-          actions: [
-            IconButton(
-              onPressed: _confirmAddSuggestedCategories,
-              tooltip: 'Add suggested categories',
-              icon: const Icon(Icons.category_outlined),
-            ),
-            TextButton(
-              onPressed: () {
-                _auth.logout();
-                Navigator.pushReplacement(
-                  context,
-                  CupertinoPageRoute(builder: (_) => LoginPage()),
-                );
-              },
-              child: const Text('Logout'),
-            ),
-          ],
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'Seller Applications'),
-              Tab(text: 'Complaints'),
-            ],
-          ),
-        ),
-        body: TabBarView(
-          children: [_buildSellerApplications(), _buildComplaints()],
-        ),
+    final colors = Theme.of(context).colorScheme;
+    final brightness = Theme.of(context).brightness;
+    final isMobile = MediaQuery.of(context).size.width < 800;
+
+    // Match the Notification page background
+    final scaffoldBg = brightness == Brightness.light
+        ? colors.surfaceContainerLow
+        : colors.surface;
+
+    // Sidebar width calculation
+    final double sidebarWidth = _isSidebarCollapsed ? 80.0 : 260.0;
+
+    return Scaffold(
+      key: _scaffoldKey,
+      backgroundColor: scaffoldBg,
+      appBar: AdminAppBar(
+        title: _titles[_index],
+        isMobile: isMobile,
+        onMenuPressed: () => _scaffoldKey.currentState?.openDrawer(),
       ),
+
+      // Mobile Drawer
+      drawer: isMobile
+          ? SizedBox(
+              width: 280,
+              child: AdminSidebar(
+                selectedIndex: _index,
+                onItemSelected: _onSelect,
+                isCollapsed: false,
+                isDrawer: true,
+                onToggleCollapse: () => Navigator.pop(context),
+              ),
+            )
+          : null,
+
+      body: Row(
+        children: [
+          // Desktop Sidebar (with dynamic width)
+          if (!isMobile)
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeInOut,
+              width: sidebarWidth,
+              decoration: BoxDecoration(
+                border: Border(
+                  right: BorderSide(
+                    color: colors.outlineVariant.withValues(alpha: 0.3),
+                    width: 1,
+                  ),
+                ),
+              ),
+              child: AdminSidebar(
+                selectedIndex: _index,
+                onItemSelected: _onSelect,
+                isCollapsed: _isSidebarCollapsed,
+                isDrawer: false,
+                onToggleCollapse: _toggleSidebar,
+              ),
+            ),
+
+          // Main Content Area
+          Expanded(
+            // 👇 THIS IS THE FIX: Adds padding around the page content
+            // so it doesn't touch the sidebar or the screen edges.
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: isMobile ? 0 : AdminDesign.lg,
+                // Note: On desktop, we add a bit of horizontal padding.
+                // On mobile, the pages themselves have internal padding
+                // so we don't double it here.
+              ),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                child: KeyedSubtree(
+                  key: ValueKey(_index),
+                  child: _pages[_index],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+
+      // Mobile Bottom Nav
+      bottomNavigationBar: isMobile
+          ? NavigationBar(
+              selectedIndex: _index > 3 ? 4 : _index,
+              onDestinationSelected: (i) {
+                if (i == 4) {
+                  _scaffoldKey.currentState?.openDrawer();
+                } else {
+                  _onSelect(i);
+                }
+              },
+              height: 68,
+              backgroundColor: brightness == Brightness.light
+                  ? colors.surfaceContainerLowest
+                  : colors.surfaceContainer,
+              surfaceTintColor: Colors.transparent,
+              indicatorColor: colors.primary.withValues(alpha: 0.15),
+              labelBehavior:
+                  NavigationDestinationLabelBehavior.onlyShowSelected,
+              destinations: [
+                NavigationDestination(
+                  icon: Icon(
+                    Icons.home_outlined,
+                    color: colors.onSurfaceVariant,
+                  ),
+                  selectedIcon: Icon(Icons.home, color: colors.primary),
+                  label: 'Home',
+                ),
+                NavigationDestination(
+                  icon: Icon(
+                    Icons.people_outline,
+                    color: colors.onSurfaceVariant,
+                  ),
+                  selectedIcon: Icon(Icons.people, color: colors.primary),
+                  label: 'Users',
+                ),
+                NavigationDestination(
+                  icon: Icon(
+                    Icons.storefront_outlined,
+                    color: colors.onSurfaceVariant,
+                  ),
+                  selectedIcon: Icon(Icons.storefront, color: colors.primary),
+                  label: 'Sellers',
+                ),
+                NavigationDestination(
+                  icon: Icon(
+                    Icons.inventory_2_outlined,
+                    color: colors.onSurfaceVariant,
+                  ),
+                  selectedIcon: Icon(Icons.inventory_2, color: colors.primary),
+                  label: 'Products',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.more_horiz, color: colors.onSurfaceVariant),
+                  selectedIcon: Icon(Icons.more_horiz, color: colors.primary),
+                  label: 'More',
+                ),
+              ],
+            )
+          : null,
     );
   }
 }
