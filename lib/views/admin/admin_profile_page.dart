@@ -1,22 +1,14 @@
 import 'package:apumart/services/authentication/auth_service.dart';
+import 'package:apumart/views/admin/admin_notification_settings_page.dart';
 import 'package:apumart/views/admin/widgets/admin_design.dart';
 import 'package:apumart/views/admin/widgets/admin_section_container.dart';
 import 'package:apumart/views/auth/login_page.dart';
+import 'package:apumart/views/shared/change_password_page.dart';
+import 'package:apumart/widgets/toast.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-/// Admin Profile page.
-///
-/// Matches the wireframe (Figure 8) with:
-/// - Large circular avatar
-/// - Name + email
-/// - Personal Information card
-/// - Account Settings card
-/// - System Information card
-/// - Log Out button
-///
-/// Fully theme-aware (light + dark) via AdminDesign + colorScheme.
 class AdminProfilePage extends StatelessWidget {
   const AdminProfilePage({super.key});
 
@@ -67,20 +59,14 @@ class AdminProfilePage extends StatelessWidget {
                   .doc(user.uid)
                   .snapshots(),
               builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
+                if (!snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
-                if (!snapshot.hasData) {
-                  return const Center(child: Text('User not found'));
-                }
-
                 final data = snapshot.data!.data() ?? {};
                 final name = data['userName']?.toString() ?? 'Admin';
-                final email =
-                    data['email']?.toString() ?? user.email ?? '';
+                final email = data['email']?.toString() ?? user.email ?? '';
                 final phone = data['phone']?.toString() ?? 'Not set';
-                final roles =
-                    (data['roles'] as List?)?.join(', ') ?? 'admin';
+                final roles = (data['roles'] as List?)?.join(', ') ?? 'admin';
                 final createdAt = data['createAt'];
                 final createdLabel = createdAt is Timestamp
                     ? _formatDate(createdAt.toDate())
@@ -95,9 +81,7 @@ class AdminProfilePage extends StatelessWidget {
                   ),
                   child: Column(
                     children: [
-                      // --------------------------------------------------
                       // Avatar
-                      // --------------------------------------------------
                       Container(
                         width: 108,
                         height: 108,
@@ -116,10 +100,6 @@ class AdminProfilePage extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: AdminDesign.md),
-
-                      // --------------------------------------------------
-                      // Name + email
-                      // --------------------------------------------------
                       Text(
                         name,
                         textAlign: TextAlign.center,
@@ -141,28 +121,60 @@ class AdminProfilePage extends StatelessWidget {
                       ),
                       const SizedBox(height: AdminDesign.xl),
 
-                      // --------------------------------------------------
-                      // Personal Information
-                      // --------------------------------------------------
+                      // Personal Information (with Edit Button)
                       AdminSectionContainer(
                         title: 'Personal Information',
+                        trailing: TextButton.icon(
+                          onPressed: () =>
+                              _showEditDialog(context, user.uid, data),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AdminDesign.sm,
+                            ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          icon: Icon(
+                            Icons.edit,
+                            size: 14,
+                            color: colors.primary,
+                          ),
+                          label: Text(
+                            'Edit',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: colors.primary,
+                            ),
+                          ),
+                        ),
                         children: [
                           AdminSectionContainer.infoRow(
-                              context, 'Full Name', name),
+                            context,
+                            'Full Name',
+                            name,
+                          ),
                           AdminSectionContainer.infoRow(
-                              context, 'Email Address', email),
+                            context,
+                            'Email Address',
+                            email,
+                          ),
                           AdminSectionContainer.infoRow(
-                              context, 'Phone Number', phone),
+                            context,
+                            'Phone Number',
+                            phone,
+                          ),
                           AdminSectionContainer.infoRow(
-                              context, 'Role', _capitalize(roles)),
+                            context,
+                            'Role',
+                            _capitalize(roles),
+                          ),
                         ],
                       ),
 
                       const SizedBox(height: AdminDesign.lg),
 
-                      // --------------------------------------------------
                       // Account Settings
-                      // --------------------------------------------------
                       AdminSectionContainer(
                         title: 'Account Settings',
                         children: [
@@ -171,7 +183,13 @@ class AdminProfilePage extends StatelessWidget {
                             icon: Icons.lock_outline,
                             label: 'Change Password',
                             onTap: () {
-                              // TODO: Navigate to ChangePasswordPage
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      ChangePasswordPage(data: data),
+                                ),
+                              );
                             },
                           ),
                           _actionTile(
@@ -179,7 +197,13 @@ class AdminProfilePage extends StatelessWidget {
                             icon: Icons.notifications_none,
                             label: 'Notification Settings',
                             onTap: () {
-                              // TODO: Navigate to notification settings
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      const AdminNotificationSettingsPage(),
+                                ),
+                              );
                             },
                           ),
                         ],
@@ -187,27 +211,32 @@ class AdminProfilePage extends StatelessWidget {
 
                       const SizedBox(height: AdminDesign.lg),
 
-                      // --------------------------------------------------
                       // System Information
-                      // --------------------------------------------------
                       AdminSectionContainer(
                         title: 'System Information',
                         trailing: AdminStatusPill(status: 'approved'),
                         children: [
                           AdminSectionContainer.infoRow(
-                              context, 'Account Status', 'Active'),
+                            context,
+                            'Account Status',
+                            'Active',
+                          ),
                           AdminSectionContainer.infoRow(
-                              context, 'Created Date', createdLabel),
+                            context,
+                            'Created Date',
+                            createdLabel,
+                          ),
                           AdminSectionContainer.infoRow(
-                              context, 'Last Login', 'Today'),
+                            context,
+                            'Last Login',
+                            'Today',
+                          ),
                         ],
                       ),
 
                       const SizedBox(height: AdminDesign.xl),
 
-                      // --------------------------------------------------
-                      // Logout button
-                      // --------------------------------------------------
+                      // Logout
                       SizedBox(
                         width: double.infinity,
                         height: 52,
@@ -233,15 +262,16 @@ class AdminProfilePage extends StatelessWidget {
                             ),
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor:
-                                colors.error.withValues(alpha: 0.08),
+                            backgroundColor: colors.error.withValues(
+                              alpha: 0.08,
+                            ),
                             elevation: 0,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(
-                                  AdminDesign.radiusSm),
+                                AdminDesign.radiusSm,
+                              ),
                               side: BorderSide(
-                                color:
-                                    colors.error.withValues(alpha: 0.20),
+                                color: colors.error.withValues(alpha: 0.20),
                                 width: 1,
                               ),
                             ),
@@ -256,10 +286,101 @@ class AdminProfilePage extends StatelessWidget {
     );
   }
 
-  // ---------------------------------------------------------------------
-  // Helpers
-  // ---------------------------------------------------------------------
+  // ---------------------------------------------------------
+  // EDIT DIALOG
+  // ---------------------------------------------------------
+  void _showEditDialog(
+    BuildContext context,
+    String uid,
+    Map<String, dynamic> data,
+  ) {
+    final nameCtrl = TextEditingController(
+      text: data['userName']?.toString() ?? '',
+    );
+    final phoneCtrl = TextEditingController(
+      text: data['phone']?.toString() ?? '',
+    );
+    final formKey = GlobalKey<FormState>();
+    final colors = Theme.of(context).colorScheme;
 
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: colors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AdminDesign.radiusLg),
+        ),
+        title: Text(
+          'Edit Profile',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: colors.onSurface,
+          ),
+        ),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'Full Name'),
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Enter a name' : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: phoneCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Phone Number'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              if (!formKey.currentState!.validate()) return;
+              Navigator.pop(dialogContext);
+
+              try {
+                await FirebaseFirestore.instance
+                    .collection('users')
+                    .doc(uid)
+                    .update({
+                      'userName': nameCtrl.text.trim(),
+                      'phone': phoneCtrl.text.trim(),
+                    });
+                if (!context.mounted) return;
+                Toast.showSuccess(
+                  'Profile updated',
+                  context,
+                  const Icon(Icons.done),
+                );
+              } catch (e) {
+                if (!context.mounted) return;
+                Toast.showError(
+                  'Update failed: $e',
+                  context,
+                  const Icon(Icons.error),
+                );
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------
+  // HELPERS
+  // ---------------------------------------------------------
   Widget _actionTile(
     BuildContext context, {
     required IconData icon,
@@ -286,11 +407,7 @@ class AdminProfilePage extends StatelessWidget {
                 ),
               ),
             ),
-            Icon(
-              Icons.chevron_right,
-              size: 18,
-              color: colors.onSurfaceVariant,
-            ),
+            Icon(Icons.chevron_right, size: 18, color: colors.onSurfaceVariant),
           ],
         ),
       ),
@@ -299,8 +416,18 @@ class AdminProfilePage extends StatelessWidget {
 
   String _formatDate(DateTime date) {
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     return '${date.day.toString().padLeft(2, '0')} '
         '${months[date.month - 1]} ${date.year}';
@@ -310,9 +437,10 @@ class AdminProfilePage extends StatelessWidget {
     if (value.isEmpty) return value;
     return value
         .split(', ')
-        .map((word) => word.isEmpty
-            ? word
-            : word[0].toUpperCase() + word.substring(1))
+        .map(
+          (word) =>
+              word.isEmpty ? word : word[0].toUpperCase() + word.substring(1),
+        )
         .join(', ');
   }
 }
