@@ -4,18 +4,15 @@ import 'package:apumart/viewmodels/admin/admin_action_outcome.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
-/// Filter options for the product list.
 enum ProductFilter { all, pending, approved, rejected }
 
-/// ViewModel for the Product Management tab
-/// (`views/admin/admin_product_management_page.dart`).
 class AdminProductManagementViewModel extends ChangeNotifier {
   AdminProductManagementViewModel({FirebaseFirestore? firestore})
       : _firestore = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseFirestore _firestore;
 
-  ProductFilter _filter = ProductFilter.pending;
+  ProductFilter _filter = ProductFilter.all;
   ProductFilter get filter => _filter;
 
   String _searchQuery = '';
@@ -35,36 +32,44 @@ class AdminProductManagementViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Live stream of products filtered by status (server-side).
+  /// Fetch ALL products (avoids index error), then filter locally.
   Stream<QuerySnapshot<Map<String, dynamic>>> watchProducts() {
-    Query<Map<String, dynamic>> query =
-        _firestore.collection('products');
-    if (_filter != ProductFilter.all) {
-      query = query.where('status', isEqualTo: _filter.name);
-    }
-    return query.orderBy('createdAt', descending: true).snapshots();
+    return _firestore
+        .collection('products')
+        .orderBy('createdAt', descending: true)
+        .snapshots();
   }
 
-  /// Local search on the returned docs.
-  List<QueryDocumentSnapshot<Map<String, dynamic>>> applySearch(
+  /// Apply filter + search locally.
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> applyFilters(
     List<QueryDocumentSnapshot<Map<String, dynamic>>> products,
   ) {
-    if (_searchQuery.isEmpty) return products;
     return products.where((doc) {
-      final name = (doc.data()['name'] ?? '').toString().toLowerCase();
+      final data = doc.data();
+      final status = (data['status'] ?? 'pending').toString().toLowerCase();
+
+      // 1. Filter by status
+      if (_filter != ProductFilter.all && status != _filter.name) {
+        return false;
+      }
+
+      // 2. Filter by search query
+      if (_searchQuery.isEmpty) return true;
+      final name = (data['name'] ?? '').toString().toLowerCase();
       return name.contains(_searchQuery);
     }).toList();
   }
 
+  // ------------------------------------------------------------------
+  // Approve / Reject (unchanged)
+  // ------------------------------------------------------------------
   Future<ActionOutcome> approve(
     QueryDocumentSnapshot<Map<String, dynamic>> product,
-  ) =>
-      _updateStatus(product, 'approved');
+  ) => _updateStatus(product, 'approved');
 
   Future<ActionOutcome> reject(
     QueryDocumentSnapshot<Map<String, dynamic>> product,
-  ) =>
-      _updateStatus(product, 'rejected');
+  ) => _updateStatus(product, 'rejected');
 
   Future<ActionOutcome> _updateStatus(
     QueryDocumentSnapshot<Map<String, dynamic>> product,
@@ -91,9 +96,7 @@ class AdminProductManagementViewModel extends ChangeNotifier {
             .collection('items')
             .add({
           'uid': sellerId,
-          'title': status == 'approved'
-              ? 'Product Approved'
-              : 'Product Rejected',
+          'title': status == 'approved' ? 'Product Approved' : 'Product Rejected',
           'message': status == 'approved'
               ? 'Your product "$name" has been approved.'
               : 'Your product "$name" has been rejected. Please review and resubmit.',
@@ -102,7 +105,6 @@ class AdminProductManagementViewModel extends ChangeNotifier {
           'createdAt': FieldValue.serverTimestamp(),
         });
       }
-
       return const ActionOutcome(success: true);
     } catch (e) {
       print('update product status error: $e');
@@ -111,5 +113,39 @@ class AdminProductManagementViewModel extends ChangeNotifier {
       _busy = false;
       notifyListeners();
     }
+  }
+
+  // ------------------------------------------------------------------
+  // Categories
+  // ------------------------------------------------------------------
+  Future<ActionOutcome> createCategory(String name) async {
+    if (name.trim().isEmpty) {
+      return const ActionOutcome(error: 'Category name cannot be empty');
+    }
+    if (_busy) return const ActionOutcome(error: 'Please wait…');
+    _busy = true;
+    notifyListeners();
+
+    try {
+      final slug = name.trim().toLowerCase().replaceAll(' ', '-');
+      final existing = await _firestore.collection('category').doc(slug).get();
+      if (existing.exists) {
+        return ActionOutcome(error: 'Category "$name" already exists');
+      }
+      await _firestore.collection('category').doc(slug).set({
+        'category': name.trim(),
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      return const ActionOutcome(success: true);
+    } catch (e) {
+      return ActionOutcome(error: e.toString());
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> watchCategories() {
+    return _firestore.collection('category').snapshots();
   }
 }
