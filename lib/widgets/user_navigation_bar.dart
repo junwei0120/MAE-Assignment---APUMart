@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 class NavigationBarPage extends StatelessWidget {
   final int currentIndex;
   final int favoriteCount;
+  final int messageCount;
   final int cartCount;
   final ValueChanged<int> onDestinationSelected;
 
@@ -16,6 +17,7 @@ class NavigationBarPage extends StatelessWidget {
     required this.favoriteCount,
     required this.cartCount,
     required this.onDestinationSelected,
+    required this.messageCount,
   });
 
   Widget _countedIcon(IconData icon, int count, Color color) {
@@ -87,9 +89,10 @@ class NavigationBarPage extends StatelessWidget {
                       label: "Home",
                     ),
                     CurvedNavigationBarItem(
-                      child: Icon(
+                      child: _countedIcon(
                         Icons.message_outlined,
-                        color: theme.primary,
+                        messageCount,
+                        theme.primary,
                       ),
                       label: "Message",
                     ),

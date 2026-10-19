@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:animations/animations.dart';
 import 'package:apumart/widgets/user_navigation_bar.dart';
 import 'package:apumart/services/database/cart_service.dart';
+import 'package:apumart/services/database/chat_service.dart';
 import 'package:apumart/services/database/favorites_service.dart';
 import 'package:apumart/views/buyer/user_cart_page.dart';
 import 'package:apumart/views/buyer/user_favourite_page.dart';
@@ -35,6 +36,7 @@ class _UserPageState extends State<UserPage> {
   late final Stream<DocumentSnapshot<Map<String, dynamic>>> _userDocumentStream;
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _notificationStream;
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _cartStream;
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _chatStream;
   late final Stream<Set<String>> _favoriteStream;
 
   int currentIndex = 0;
@@ -64,6 +66,7 @@ class _UserPageState extends State<UserPage> {
         .where('isRead', isEqualTo: false)
         .snapshots();
     _cartStream = CartService.watchItems();
+    _chatStream = ChatService().getMyChats();
     _favoriteStream = FavoritesService.watchIds();
   }
 
@@ -338,28 +341,49 @@ class _UserPageState extends State<UserPage> {
         ),
       ),
 
-      bottomNavigationBar: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: _cartStream,
-        builder: (context, cartSnapshot) {
-          final cartCount = cartSnapshot.data?.docs.fold<int>(0, (
-            total,
-            item,
-          ) {
-            final quantity = item.data()['quantity'];
-            return total + (quantity is num ? quantity.toInt() : 1);
-          }) ?? 0;
-          return StreamBuilder<Set<String>>(
-            stream: _favoriteStream,
-            builder: (context, favoriteSnapshot) => NavigationBarPage(
-              currentIndex: currentIndex,
-              favoriteCount: favoriteSnapshot.data?.length ?? 0,
-              cartCount: cartCount,
-              onDestinationSelected: (value) {
-                setState(() {
-                  currentIndex = value;
-                });
-              },
-            ),
+      bottomNavigationBar:
+          StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: _chatStream,
+        builder: (context, chatSnapshot) {
+          final messageCount = chatSnapshot.data?.docs.fold<int>(
+                0,
+                (total, chat) {
+                  final unreadCounts = chat.data()['unreadCount'];
+                  final unreadCount = unreadCounts is Map
+                      ? unreadCounts[user!.uid]
+                      : null;
+                  return total +
+                      (unreadCount is num ? unreadCount.toInt() : 0);
+                },
+              ) ??
+              0;
+
+          return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: _cartStream,
+            builder: (context, cartSnapshot) {
+              final cartCount = cartSnapshot.data?.docs.fold<int>(0, (
+                total,
+                item,
+              ) {
+                final quantity = item.data()['quantity'];
+                return total + (quantity is num ? quantity.toInt() : 1);
+              }) ?? 0;
+
+              return StreamBuilder<Set<String>>(
+                stream: _favoriteStream,
+                builder: (context, favoriteSnapshot) => NavigationBarPage(
+                  currentIndex: currentIndex,
+                  favoriteCount: favoriteSnapshot.data?.length ?? 0,
+                  messageCount: messageCount,
+                  cartCount: cartCount,
+                  onDestinationSelected: (value) {
+                    setState(() {
+                      currentIndex = value;
+                    });
+                  },
+                ),
+              );
+            },
           );
         },
       ),
