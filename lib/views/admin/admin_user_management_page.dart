@@ -25,11 +25,14 @@ class _UserManagementView extends StatelessWidget {
   Widget build(BuildContext context) {
     final vm = context.watch<AdminUserManagementViewModel>();
     final colors = Theme.of(context).colorScheme;
+    final isNarrow = MediaQuery.of(context).size.width < 600;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Header
+        // ----------------------------------------------------------
+        // HEADER: Title + Add User Button (inline)
+        // ----------------------------------------------------------
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AdminDesign.lg,
@@ -42,50 +45,74 @@ class _UserManagementView extends StatelessWidget {
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Manage Users',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.5,
-                          color: colors.onSurface,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Manage Users',
+                          style: TextStyle(
+                            fontSize: isNarrow ? 20 : 24,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.5,
+                            color: colors.onSurface,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'View, search, and moderate user accounts',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          color: colors.onSurfaceVariant,
+                        const SizedBox(height: 2),
+                        Text(
+                          isNarrow
+                              ? 'Moderate accounts'
+                              : 'View, search, and moderate user accounts',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: colors.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                  FilledButton.icon(
+                  const SizedBox(width: AdminDesign.sm),
+
+                  // 👇 + Add User Button
+                  FilledButton(
                     onPressed: () => _showCreateUserDialog(context, vm),
-                    icon: const Icon(Icons.person_add_alt_1, size: 18),
-                    label: const Text('Add User'),
                     style: FilledButton.styleFrom(
                       backgroundColor: colors.primary,
                       foregroundColor: colors.onPrimary,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AdminDesign.lg,
-                        vertical: AdminDesign.md,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: isNarrow ? 14 : 20,
+                        vertical: 12,
                       ),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(
-                          AdminDesign.radiusSm,
-                        ),
+                        borderRadius:
+                            BorderRadius.circular(AdminDesign.radiusSm),
                       ),
+                      textStyle: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.person_add_alt_1,
+                            size: isNarrow ? 16 : 18),
+                        if (!isNarrow) ...[
+                          const SizedBox(width: 6),
+                          const Text('Add User'),
+                        ] else ...[
+                          const SizedBox(width: 4),
+                          const Text('Add'),
+                        ],
+                      ],
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: AdminDesign.lg),
+
               AdminSearchBar(
                 hint: 'Search by name or email…',
                 onChanged: vm.setSearchQuery,
@@ -129,7 +156,9 @@ class _UserManagementView extends StatelessWidget {
           ),
         ),
 
-        // List
+        // ----------------------------------------------------------
+        // USER LIST
+        // ----------------------------------------------------------
         Expanded(
           child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: vm.watchUsers(),
@@ -173,9 +202,8 @@ class _UserManagementView extends StatelessWidget {
                       children: [
                         CircleAvatar(
                           radius: 20,
-                          backgroundColor: colors.primary.withValues(
-                            alpha: 0.12,
-                          ),
+                          backgroundColor:
+                              colors.primary.withValues(alpha: 0.12),
                           child: Text(
                             name.isNotEmpty ? name[0].toUpperCase() : '?',
                             style: TextStyle(
@@ -222,8 +250,13 @@ class _UserManagementView extends StatelessWidget {
                         ),
                         IconButton(
                           tooltip: 'Manage',
-                          onPressed: () =>
-                              _showActions(context, vm, doc.id, data, isBanned),
+                          onPressed: () => _showActions(
+                            context,
+                            vm,
+                            doc.id,
+                            data,
+                            isBanned,
+                          ),
                           icon: Icon(
                             Icons.more_vert,
                             size: 20,
@@ -242,9 +275,138 @@ class _UserManagementView extends StatelessWidget {
     );
   }
 
-  // ----------------------------------------------------------
-  // ACTIONS SHEET
-  // ----------------------------------------------------------
+  // ============================================================
+  // CREATE USER DIALOG
+  // ============================================================
+  void _showCreateUserDialog(
+    BuildContext context,
+    AdminUserManagementViewModel vm,
+  ) {
+    final nameCtrl = TextEditingController();
+    final emailCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController();
+    final passCtrl = TextEditingController();
+    String selectedRole = 'buyer';
+    final formKey = GlobalKey<FormState>();
+    final colors = Theme.of(context).colorScheme;
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setStateDialog) => AlertDialog(
+          backgroundColor: colors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AdminDesign.radiusLg),
+          ),
+          title: Text(
+            'Create New User',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              color: colors.onSurface,
+            ),
+          ),
+          content: Form(
+            key: formKey,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(labelText: 'Full Name'),
+                    validator: (v) =>
+                        (v == null || v.trim().isEmpty) ? 'Required' : null,
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: emailCtrl,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(labelText: 'Email'),
+                    validator: (v) => (v == null || !v.contains('@'))
+                        ? 'Enter a valid email'
+                        : null,
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration:
+                        const InputDecoration(labelText: 'Phone Number'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: passCtrl,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Temporary Password',
+                    ),
+                    validator: (v) =>
+                        (v == null || v.length < 6) ? 'Min 6 chars' : null,
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    value: selectedRole,
+                    decoration: const InputDecoration(labelText: 'Role'),
+                    items: const [
+                      DropdownMenuItem(value: 'buyer', child: Text('Buyer')),
+                      DropdownMenuItem(value: 'seller', child: Text('Seller')),
+                      DropdownMenuItem(value: 'admin', child: Text('Admin')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) {
+                        setStateDialog(() => selectedRole = v);
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                if (!formKey.currentState!.validate()) return;
+                Navigator.pop(dialogContext);
+
+                final outcome = await vm.createUser(
+                  email: emailCtrl.text,
+                  password: passCtrl.text,
+                  userName: nameCtrl.text,
+                  phone: phoneCtrl.text,
+                  roles: [selectedRole],
+                );
+
+                if (!context.mounted) return;
+                if (outcome.ok) {
+                  Toast.showSuccess(
+                    'User created',
+                    context,
+                    const Icon(Icons.done),
+                  );
+                } else {
+                  Toast.showError(
+                    outcome.error ?? 'Failed',
+                    context,
+                    const Icon(Icons.error),
+                  );
+                }
+              },
+              child: const Text('Create'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // ACTIONS BOTTOM SHEET (Edit / Ban / Delete)
+  // ============================================================
   void _showActions(
     BuildContext context,
     AdminUserManagementViewModel vm,
@@ -331,157 +493,22 @@ class _UserManagementView extends StatelessWidget {
     );
   }
 
-  // ----------------------------------------------------------
-  // CREATE DIALOG
-  // ----------------------------------------------------------
-  void _showCreateUserDialog(
-    BuildContext context,
-    AdminUserManagementViewModel vm,
-  ) {
-    final nameCtrl = TextEditingController();
-    final emailCtrl = TextEditingController();
-    final phoneCtrl = TextEditingController();
-    final passCtrl = TextEditingController();
-    String selectedRole = 'buyer';
-    final formKey = GlobalKey<FormState>();
-    final colors = Theme.of(context).colorScheme;
-
-    showDialog(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setStateDialog) => AlertDialog(
-          backgroundColor: colors.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AdminDesign.radiusLg),
-          ),
-          title: Text(
-            'Create New User',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: colors.onSurface,
-            ),
-          ),
-          content: Form(
-            key: formKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextFormField(
-                    controller: nameCtrl,
-                    decoration: const InputDecoration(labelText: 'Full Name'),
-                    validator: (v) =>
-                        (v == null || v.trim().isEmpty) ? 'Required' : null,
-                  ),
-                  const SizedBox(height: 10),
-                  TextFormField(
-                    controller: emailCtrl,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(labelText: 'Email'),
-                    validator: (v) => (v == null || !v.contains('@'))
-                        ? 'Enter a valid email'
-                        : null,
-                  ),
-                  const SizedBox(height: 10),
-                  TextFormField(
-                    controller: phoneCtrl,
-                    keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: 'Phone Number',
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextFormField(
-                    controller: passCtrl,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Temporary Password',
-                    ),
-                    validator: (v) =>
-                        (v == null || v.length < 6) ? 'Min 6 chars' : null,
-                  ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    value: selectedRole,
-                    decoration: const InputDecoration(labelText: 'Role'),
-                    items: const [
-                      DropdownMenuItem(value: 'buyer', child: Text('Buyer')),
-                      DropdownMenuItem(value: 'seller', child: Text('Seller')),
-                      DropdownMenuItem(value: 'admin', child: Text('Admin')),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) {
-                        setStateDialog(() => selectedRole = v);
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                if (!formKey.currentState!.validate()) return;
-                Navigator.pop(dialogContext);
-
-                final outcome = await vm.createUser(
-                  email: emailCtrl.text,
-                  password: passCtrl.text,
-                  userName: nameCtrl.text,
-                  phone: phoneCtrl.text,
-                  roles: [selectedRole],
-                );
-
-                if (!context.mounted) return;
-                if (outcome.ok) {
-                  Toast.showSuccess(
-                    'User created',
-                    context,
-                    const Icon(Icons.done),
-                  );
-                } else {
-                  Toast.showError(
-                    outcome.error ?? 'Failed',
-                    context,
-                    const Icon(Icons.error),
-                  );
-                }
-              },
-              child: const Text('Create'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ----------------------------------------------------------
-  // EDIT DIALOG (with email editing)
-  // ----------------------------------------------------------
+  // ============================================================
+  // EDIT USER DIALOG
+  // ============================================================
   void _showEditDialog(
     BuildContext context,
     AdminUserManagementViewModel vm,
     String uid,
     Map<String, dynamic> data,
   ) {
-    final nameCtrl = TextEditingController(
-      text: data['userName']?.toString() ?? '',
-    );
-    final phoneCtrl = TextEditingController(
-      text: data['phone']?.toString() ?? '',
-    );
-    final emailCtrl = TextEditingController(
-      text: data['email']?.toString() ?? '',
-    );
+    final nameCtrl =
+        TextEditingController(text: data['userName']?.toString() ?? '');
+    final phoneCtrl =
+        TextEditingController(text: data['phone']?.toString() ?? '');
+    final emailCtrl =
+        TextEditingController(text: data['email']?.toString() ?? '');
     final passwordCtrl = TextEditingController();
-
-    // Store original email so we can detect changes
     final originalEmail = data['email']?.toString() ?? '';
 
     final formKey = GlobalKey<FormState>();
@@ -491,9 +518,7 @@ class _UserManagementView extends StatelessWidget {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setStateDialog) {
-          // Check in real-time if the email has been edited
-          final emailChanged =
-              emailCtrl.text.trim().toLowerCase() !=
+          final emailChanged = emailCtrl.text.trim().toLowerCase() !=
               originalEmail.trim().toLowerCase();
 
           return AlertDialog(
@@ -544,17 +569,14 @@ class _UserManagementView extends StatelessWidget {
                         labelText: 'Phone Number',
                       ),
                     ),
-
-                    // Only show password field if email is being changed
                     if (emailChanged) ...[
                       const SizedBox(height: 16),
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: Colors.orange.withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(
-                            AdminDesign.radiusSm,
-                          ),
+                          borderRadius:
+                              BorderRadius.circular(AdminDesign.radiusSm),
                           border: Border.all(
                             color: Colors.orange.withValues(alpha: 0.3),
                           ),
@@ -582,9 +604,8 @@ class _UserManagementView extends StatelessWidget {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              'Firebase requires the user\'s current password '
-                              'to change their email. Ask the user for their '
-                              'current password.',
+                              'Firebase requires the user\'s current '
+                              'password to change their email.',
                               style: TextStyle(
                                 fontSize: 11.5,
                                 color: colors.onSurfaceVariant,
@@ -599,7 +620,7 @@ class _UserManagementView extends StatelessWidget {
                                 isDense: true,
                               ),
                               validator: (v) => (v == null || v.isEmpty)
-                                  ? 'Password required to change email'
+                                  ? 'Password required'
                                   : null,
                             ),
                           ],
@@ -626,16 +647,15 @@ class _UserManagementView extends StatelessWidget {
                     phone: phoneCtrl.text,
                     newEmail: emailCtrl.text,
                     currentEmail: originalEmail,
-                    currentPassword: passwordCtrl.text.isEmpty
-                        ? null
-                        : passwordCtrl.text,
+                    currentPassword:
+                        passwordCtrl.text.isEmpty ? null : passwordCtrl.text,
                   );
 
                   if (!context.mounted) return;
                   if (outcome.ok) {
                     Toast.showSuccess(
                       emailChanged
-                          ? 'User updated. Email change requires the user to verify the new email before logging in.'
+                          ? 'User updated. Verification email sent.'
                           : 'User updated',
                       context,
                       const Icon(Icons.done),
@@ -657,9 +677,9 @@ class _UserManagementView extends StatelessWidget {
     );
   }
 
-  // ----------------------------------------------------------
-  // DELETE DIALOG
-  // ----------------------------------------------------------
+  // ============================================================
+  // DELETE CONFIRMATION
+  // ============================================================
   void _confirmDelete(
     BuildContext context,
     AdminUserManagementViewModel vm,

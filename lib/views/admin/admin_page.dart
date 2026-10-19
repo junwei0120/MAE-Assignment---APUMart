@@ -19,8 +19,6 @@ class AdminPage extends StatefulWidget {
 class _AdminPageState extends State<AdminPage> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   int _index = 0;
-
-  // Collapse state for desktop
   bool _isSidebarCollapsed = false;
 
   static const _titles = [
@@ -49,9 +47,7 @@ class _AdminPageState extends State<AdminPage> {
   }
 
   void _toggleSidebar() {
-    setState(() {
-      _isSidebarCollapsed = !_isSidebarCollapsed;
-    });
+    setState(() => _isSidebarCollapsed = !_isSidebarCollapsed);
   }
 
   @override
@@ -60,12 +56,10 @@ class _AdminPageState extends State<AdminPage> {
     final brightness = Theme.of(context).brightness;
     final isMobile = MediaQuery.of(context).size.width < 800;
 
-    // Match the Notification page background
     final scaffoldBg = brightness == Brightness.light
         ? colors.surfaceContainerLow
         : colors.surface;
 
-    // Sidebar width calculation
     final double sidebarWidth = _isSidebarCollapsed ? 80.0 : 260.0;
 
     return Scaffold(
@@ -76,8 +70,6 @@ class _AdminPageState extends State<AdminPage> {
         isMobile: isMobile,
         onMenuPressed: () => _scaffoldKey.currentState?.openDrawer(),
       ),
-
-      // Mobile Drawer
       drawer: isMobile
           ? SizedBox(
               width: 280,
@@ -90,10 +82,8 @@ class _AdminPageState extends State<AdminPage> {
               ),
             )
           : null,
-
       body: Row(
         children: [
-          // Desktop Sidebar (with dynamic width)
           if (!isMobile)
             AnimatedContainer(
               duration: const Duration(milliseconds: 250),
@@ -115,17 +105,10 @@ class _AdminPageState extends State<AdminPage> {
                 onToggleCollapse: _toggleSidebar,
               ),
             ),
-
-          // Main Content Area
           Expanded(
-            // 👇 THIS IS THE FIX: Adds padding around the page content
-            // so it doesn't touch the sidebar or the screen edges.
             child: Padding(
               padding: EdgeInsets.symmetric(
                 horizontal: isMobile ? 0 : AdminDesign.lg,
-                // Note: On desktop, we add a bit of horizontal padding.
-                // On mobile, the pages themselves have internal padding
-                // so we don't double it here.
               ),
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 220),
@@ -138,63 +121,44 @@ class _AdminPageState extends State<AdminPage> {
           ),
         ],
       ),
-
-      // Mobile Bottom Nav
+      // 👇 Bottom nav now has "Reports" instead of "More"
       bottomNavigationBar: isMobile
           ? NavigationBar(
-              selectedIndex: _index > 3 ? 4 : _index,
-              onDestinationSelected: (i) {
-                if (i == 4) {
-                  _scaffoldKey.currentState?.openDrawer();
-                } else {
-                  _onSelect(i);
-                }
-              },
+              selectedIndex: _index > 4 ? 4 : _index,
+              onDestinationSelected: (i) => _onSelect(i),
               height: 68,
               backgroundColor: brightness == Brightness.light
                   ? colors.surfaceContainerLowest
                   : colors.surfaceContainer,
               surfaceTintColor: Colors.transparent,
               indicatorColor: colors.primary.withValues(alpha: 0.15),
-              labelBehavior:
-                  NavigationDestinationLabelBehavior.onlyShowSelected,
+              labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
               destinations: [
                 NavigationDestination(
-                  icon: Icon(
-                    Icons.home_outlined,
-                    color: colors.onSurfaceVariant,
-                  ),
+                  icon: Icon(Icons.home_outlined, color: colors.onSurfaceVariant),
                   selectedIcon: Icon(Icons.home, color: colors.primary),
                   label: 'Home',
                 ),
                 NavigationDestination(
-                  icon: Icon(
-                    Icons.people_outline,
-                    color: colors.onSurfaceVariant,
-                  ),
+                  icon: Icon(Icons.people_outline, color: colors.onSurfaceVariant),
                   selectedIcon: Icon(Icons.people, color: colors.primary),
                   label: 'Users',
                 ),
                 NavigationDestination(
-                  icon: Icon(
-                    Icons.storefront_outlined,
-                    color: colors.onSurfaceVariant,
-                  ),
+                  icon: Icon(Icons.storefront_outlined, color: colors.onSurfaceVariant),
                   selectedIcon: Icon(Icons.storefront, color: colors.primary),
                   label: 'Sellers',
                 ),
                 NavigationDestination(
-                  icon: Icon(
-                    Icons.inventory_2_outlined,
-                    color: colors.onSurfaceVariant,
-                  ),
+                  icon: Icon(Icons.inventory_2_outlined, color: colors.onSurfaceVariant),
                   selectedIcon: Icon(Icons.inventory_2, color: colors.primary),
                   label: 'Products',
                 ),
+                // 👇 Replaced "More" with "Reports"
                 NavigationDestination(
-                  icon: Icon(Icons.more_horiz, color: colors.onSurfaceVariant),
-                  selectedIcon: Icon(Icons.more_horiz, color: colors.primary),
-                  label: 'More',
+                  icon: Icon(Icons.report_problem_outlined, color: colors.onSurfaceVariant),
+                  selectedIcon: Icon(Icons.report_problem, color: colors.primary),
+                  label: 'Reports',
                 ),
               ],
             )
