@@ -211,14 +211,14 @@ class _UhomePageState extends State<UhomePage> {
   }
 
   Widget _buildStreamError(String resource, Object error) {
-    return Scaffold(
-      body: Center(
+    return 
+       Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text('Unable to load $resource from Firebase: $error'),
         ),
-      ),
-    );
+      );
+    
   }
 
   Widget _buildHome(
@@ -246,11 +246,11 @@ class _UhomePageState extends State<UhomePage> {
     }
 
     return Scaffold(
+      extendBody: true,
+      resizeToAvoidBottomInset: false,
       body: GestureDetector(
         onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 80),
-          child: CustomScrollView(
+        child: CustomScrollView(
             slivers: [
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
@@ -310,7 +310,7 @@ class _UhomePageState extends State<UhomePage> {
                 ),
               ),
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(18, 10, 18, 24),
+                padding: const EdgeInsets.only(bottom: 100, left: 15,right: 15,top: 10),
                 sliver: items.isEmpty
                     ? SliverToBoxAdapter(child: _buildEmpty())
                     : SliverGrid(
@@ -330,7 +330,7 @@ class _UhomePageState extends State<UhomePage> {
               ),
             ],
           ),
-        ),
+        
       ),
     );
   }
