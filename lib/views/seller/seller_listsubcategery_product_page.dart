@@ -105,35 +105,30 @@ class _SellerListsubcategeryProductPageState extends State<SellerListsubcategery
           );
         }
 
+
+
         final products = psnapshot.data?.docs ?? [];
 
-        if (products.isEmpty) {
-          return const Center(
-            child: Text('No products in this subcategory'),
-          );
-        }
 
           return  isOwner ? 
-          _buildProduct(products)
-          :_buildProduct(products)
+          _buildProductCard(products)
+          :_buildProductCard(products)
           ;
         }
         ),
     );
   }
 
-  Widget _buildProduct(
+  Widget _buildProductCard(
     List<QueryDocumentSnapshot<Map<String, dynamic>>> products,
   ) {
     final approvedProducts = products
         .where((doc) => doc.data()['status'] == 'approved')
         .toList();
 
-    if (approvedProducts.isEmpty) {
-      return const Center(child: Text('No products found'));
-    }
 
     return GridView.builder(
+      
       padding: const EdgeInsets.all(10),
       itemCount: approvedProducts.length,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
