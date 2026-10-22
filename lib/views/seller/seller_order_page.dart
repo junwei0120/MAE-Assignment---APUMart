@@ -177,6 +177,45 @@ class _SellerOrderCardState extends State<_SellerOrderCard> {
     }
   }
 
+  Future<void> _markRefundCompleted() async {
+    final shouldContinue = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Confirm refund sent?'),
+        content: const Text(
+          'Only confirm after you have transferred the refund to the buyer.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Refund sent'),
+          ),
+        ],
+      ),
+    );
+    if (shouldContinue != true || !mounted) return;
+
+    setState(() => _updating = true);
+    try {
+      await SellerOrderService.markRefundCompleted(widget.order.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Refund marked as completed.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not complete refund: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _updating = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final data = widget.order.data();
@@ -187,10 +226,33 @@ class _SellerOrderCardState extends State<_SellerOrderCard> {
           )
         : <Map>[];
     final items = sellerItems.toList();
-    final isPaid = data['paymentStatus'] == 'paid';
+    final isPaid =
+        SellerOrderService.paymentStatusForSeller(data, widget.sellerId) ==
+        'paid';
     final isCancelled = data['status'] == 'cancelled';
-    final returnRequestStatus = data['returnRequestStatus']?.toString() ?? '';
-    final returnRequestType = data['returnRequestType']?.toString() ?? 'return';
+    final rawSellerRequests = data['sellerReturnRequests'];
+    final rawSellerRequest = rawSellerRequests is Map
+        ? rawSellerRequests[widget.sellerId]
+        : null;
+    final sellerRequest = rawSellerRequest is Map ? rawSellerRequest : null;
+    final legacyRequestApplies =
+        sellerRequest == null &&
+        data['returnRequestStatus'] != null &&
+        (data['sellerIds'] is! List ||
+            (data['sellerIds'] as List).length == 1);
+    final returnRequestStatus = sellerRequest?['status']?.toString() ??
+        (legacyRequestApplies
+            ? data['returnRequestStatus']?.toString() ?? ''
+            : '');
+    final returnRequestType = sellerRequest?['type']?.toString() ??
+        (legacyRequestApplies
+            ? data['returnRequestType']?.toString() ?? 'return'
+            : 'return');
+    final returnRequestReason = sellerRequest?['reason']?.toString() ??
+        (legacyRequestApplies
+            ? data['returnRequestReason']?.toString() ??
+                  'No reason provided.'
+            : 'No reason provided.');
     final allReady =
         items.isNotEmpty &&
         items.every((item) => item['shippingStatus'] == 'to_ship');
@@ -268,8 +330,7 @@ class _SellerOrderCardState extends State<_SellerOrderCard> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      data['returnRequestReason']?.toString() ??
-                          'No reason provided.',
+                      returnRequestReason,
                     ),
                     if (returnRequestStatus == 'pending') ...[
                       const SizedBox(height: 10),
@@ -299,10 +360,26 @@ class _SellerOrderCardState extends State<_SellerOrderCard> {
                     ],
                     if (returnRequestStatus == 'approved' &&
                         returnRequestType == 'refund')
-                      const Padding(
-                        padding: EdgeInsets.only(top: 6),
-                        child: Text(
-                          'Arrange the approved refund manually with the buyer.',
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Arrange the approved refund manually with the buyer.',
+                            ),
+                            const SizedBox(height: 8),
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton.icon(
+                                onPressed: _updating
+                                    ? null
+                                    : _markRefundCompleted,
+                                icon: const Icon(Icons.check_circle_outline),
+                                label: const Text('Mark refund completed'),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                   ],

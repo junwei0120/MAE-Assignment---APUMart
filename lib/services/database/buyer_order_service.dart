@@ -7,6 +7,7 @@ class BuyerOrderService {
 
   static Future<void> requestReturnRefund({
     required String orderId,
+    required String sellerId,
     required String requestType,
     required String reason,
   }) async {
@@ -30,12 +31,26 @@ class BuyerOrderService {
       if (!snapshot.exists || data == null || data['buyerId'] != buyer.uid) {
         throw StateError('Order not found.');
       }
-      if (data['status'] == 'cancelled' ||
-          data['paymentStatus'] != 'paid') {
+      if (data['status'] == 'cancelled' || sellerId.trim().isEmpty) {
         throw StateError('This order is not eligible for a return/refund.');
       }
-      if (data['returnRequestStatus'] == 'pending' ||
-          data['returnRequestStatus'] == 'approved') {
+      final rawPaymentStatuses = data['sellerPaymentStatuses'];
+      final sellerPaymentStatus = rawPaymentStatuses is Map
+          ? rawPaymentStatuses[sellerId]?.toString() ??
+                (data['paymentStatus'] == 'paid' ? 'paid' : 'pending')
+          : data['paymentStatus']?.toString() ?? 'pending';
+      if (sellerPaymentStatus != 'paid') {
+        throw StateError('This shop has not confirmed payment yet.');
+      }
+      final rawRequests = data['sellerReturnRequests'];
+      final sellerRequests = rawRequests is Map
+          ? Map<String, dynamic>.from(rawRequests)
+          : <String, dynamic>{};
+      final existingRequest = sellerRequests[sellerId];
+      final existingStatus = existingRequest is Map
+          ? existingRequest['status']?.toString()
+          : null;
+      if (existingStatus == 'pending' || existingStatus == 'approved') {
         throw StateError('A return/refund request is already active.');
       }
 
@@ -43,6 +58,12 @@ class BuyerOrderService {
       final items = rawItems is List
           ? rawItems.whereType<Map>().toList()
           : <Map>[];
+      final sellerItems = items
+          .where((item) => item['sellerId'] == sellerId)
+          .toList();
+      if (sellerItems.isEmpty) {
+        throw StateError('This order does not contain products from this shop.');
+      }
       final legacyStatus = data['status']
           ?.toString()
           .trim()
@@ -50,7 +71,7 @@ class BuyerOrderService {
           .replaceAll('_', ' ');
       final legacyOrderShipped =
           legacyStatus == 'shipped' || legacyStatus == 'to receive';
-      final hasShippedItem = items.any(
+      final hasShippedItem = sellerItems.any(
         (item) => item['shippingStatus'] == 'to_receive',
       );
       if (data['status'] != 'collected' &&
@@ -61,39 +82,20 @@ class BuyerOrderService {
         );
       }
 
-      transaction.update(order, {
-        'returnRequestType': requestType,
-        'returnRequestReason': reason.trim(),
-        'returnRequestStatus': 'pending',
-        'returnRequestedAt': FieldValue.serverTimestamp(),
-        'returnReviewedBy': FieldValue.delete(),
-        'returnReviewedAt': FieldValue.delete(),
-      });
+      sellerRequests[sellerId] = {
+        'type': requestType,
+        'reason': reason.trim(),
+        'status': 'pending',
+        'requestedAt': Timestamp.now(),
+      };
+      transaction.update(order, {'sellerReturnRequests': sellerRequests});
       OrderNotificationService.addToTransaction(
         transaction,
-        userId: buyer.uid,
+        userId: sellerId,
         title: 'Return/refund request sent',
-        message: 'Your request for order $orderId was sent to the seller.',
+        message: 'A buyer requested a return/refund for order $orderId.',
         orderId: orderId,
       );
-      final sellerIds = <String>{};
-      final rawSellerIds = data['sellerIds'];
-      if (rawSellerIds is List) {
-        sellerIds.addAll(rawSellerIds.whereType<String>());
-      }
-      for (final item in items) {
-        final sellerId = item['sellerId']?.toString() ?? '';
-        if (sellerId.isNotEmpty) sellerIds.add(sellerId);
-      }
-      for (final sellerId in sellerIds) {
-        OrderNotificationService.addToTransaction(
-          transaction,
-          userId: sellerId,
-          title: 'New return/refund request',
-          message: 'A buyer submitted a request for order $orderId.',
-          orderId: orderId,
-        );
-      }
     });
   }
 
@@ -109,7 +111,11 @@ class BuyerOrderService {
         throw StateError('Order not found.');
       }
       if (data['status'] == 'cancelled') return;
-      if (data['status'] == 'collected' || data['paymentStatus'] == 'paid') {
+      final rawSellerStatuses = data['sellerPaymentStatuses'];
+      final hasConfirmedSeller = rawSellerStatuses is Map
+          ? rawSellerStatuses.values.any((status) => status == 'paid')
+          : data['paymentStatus'] == 'paid';
+      if (data['status'] == 'collected' || hasConfirmedSeller) {
         throw StateError('A paid or completed order cannot be cancelled here.');
       }
       final rawItems = data['items'];
@@ -125,6 +131,7 @@ class BuyerOrderService {
       final productReferences =
           <String, DocumentReference<Map<String, dynamic>>>{};
       final stockByVariant = <(String, int), int>{};
+      final salesByProduct = <String, int>{};
       if (data['stockDeducted'] == true && rawItems is List) {
         for (final rawItem in rawItems.whereType<Map>()) {
           final productId = rawItem['productId']?.toString() ?? '';
@@ -146,6 +153,13 @@ class BuyerOrderService {
             (current) => current + quantity,
             ifAbsent: () => quantity,
           );
+          if (data['salesCounted'] == true) {
+            salesByProduct.update(
+              productId,
+              (current) => current + quantity,
+              ifAbsent: () => quantity,
+            );
+          }
         }
       }
 
@@ -199,12 +213,19 @@ class BuyerOrderService {
           updatedData['isAvailable'] = restoredStock > 0;
         }
       }
+      for (final entry in salesByProduct.entries) {
+        final updatedData = updatedProducts[entry.key]!;
+        final currentSales = updatedData['sales'];
+        final sales = currentSales is num ? currentSales.toInt() : 0;
+        updatedData['sales'] = sales > entry.value ? sales - entry.value : 0;
+      }
 
       transaction.update(order, {
         'status': 'cancelled',
         'cancelledAt': FieldValue.serverTimestamp(),
         'cancelledBy': buyer.uid,
         if (data['stockDeducted'] == true) 'stockDeducted': false,
+        if (data['salesCounted'] == true) 'salesCounted': false,
       });
       for (final entry in updatedProducts.entries) {
         transaction.update(productReferences[entry.key]!, {

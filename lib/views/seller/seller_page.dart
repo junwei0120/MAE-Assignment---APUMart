@@ -126,7 +126,7 @@ class _SellerPageState extends State<SellerPage> {
                   }
 
                   if (!sellerSnapshot.hasData || !sellerSnapshot.data!.exists) {
-                    return const SizedBox.shrink();
+                    return const Center(child: Text("Seller account not found"),);
                   }
 
                   final data = sellerSnapshot.data?.data() ?? {};

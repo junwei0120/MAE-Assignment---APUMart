@@ -21,6 +21,8 @@ class SAddproductPage extends StatefulWidget {
 class _SAddproductPageState extends State<SAddproductPage> {
   late final Stream<QuerySnapshot<Map<String, dynamic>>>? _productQuery;
 
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>>? _sellerDocument;
+
   final _firestore = FirebaseFirestore.instance;
 
   final User? user = FirebaseAuth.instance.currentUser;
@@ -84,6 +86,10 @@ class _SAddproductPageState extends State<SAddproductPage> {
   }
 
 
+  
+
+  
+
   @override
   void initState() {
     super.initState();
@@ -95,7 +101,18 @@ class _SAddproductPageState extends State<SAddproductPage> {
     } else {
       _productQuery = null;
     }
+
+    if (user != null) {
+      _sellerDocument = _firestore
+          .collection('sellers')
+         .doc(user!.uid)
+          .snapshots();
+    } else {
+      _sellerDocument = null;
+    }
   }
+
+  
 
   @override
   Widget build(BuildContext context) {
@@ -176,7 +193,7 @@ class _SAddproductPageState extends State<SAddproductPage> {
                                 Navigator.push(
                                   context,
                                   CupertinoPageRoute(
-                                    builder: (_) => SellerSearchProductPage(),
+                                    builder: (_) => SellerSearchProductPage(sellerId: user!.uid,),
                                   ),
                                 );
                               },
@@ -192,18 +209,27 @@ class _SAddproductPageState extends State<SAddproductPage> {
                 
               },
             ),
+            
 
-      floatingActionButton: Padding(
-        padding: const EdgeInsets.only(bottom: 90),
-        child: FloatingActionButton.extended(
-          onPressed: () {
-            Navigator.push(
-              context,
-              CupertinoPageRoute(builder: (context) => const AddProduct()),
-            );
-          },
-          label: const Text("New Product"),
-        ),
+      floatingActionButton: StreamBuilder(
+        stream: _sellerDocument,
+        builder: (context, snapshot) {
+          final sellerdata = snapshot.data?.data() ?? {};
+
+          return Padding(
+          padding: const EdgeInsets.only(bottom: 90),
+          child: FloatingActionButton.extended(
+            onPressed: () {
+              
+              Navigator.push(
+                context,
+                CupertinoPageRoute(builder: (context) => AddProduct(selleralldata: sellerdata,)),
+              );
+            },
+            label: const Text("New Product"),
+          ),
+        );
+        },
       ),
     );
   }
@@ -684,7 +710,7 @@ class _SAddproductPageState extends State<SAddproductPage> {
                           onPressed: () {
                              Navigator.push(context, 
                             CupertinoPageRoute(builder: (_)=>
-                            SellerEditProductPage(product: productdata,)));
+                            SellerEditProductPage(product: productdata)));
                           },
                           style: FilledButton.styleFrom(
                             backgroundColor: theme.surfaceContainerHighest,

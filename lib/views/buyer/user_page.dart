@@ -1,13 +1,14 @@
 import 'dart:ui';
 
 import 'package:animations/animations.dart';
+import 'package:apumart/views/buyer/user_home_page.dart';
+
 import 'package:apumart/widgets/user_navigation_bar.dart';
 import 'package:apumart/services/database/cart_service.dart';
 import 'package:apumart/services/database/chat_service.dart';
 import 'package:apumart/services/database/favorites_service.dart';
 import 'package:apumart/views/buyer/user_cart_page.dart';
 import 'package:apumart/views/buyer/user_favourite_page.dart';
-import 'package:apumart/views/buyer/user_home_page.dart';
 import 'package:apumart/views/buyer/user_message_page.dart';
 import 'package:apumart/views/buyer/user_profile2_page.dart';
 import 'package:apumart/views/buyer/user_profile_page.dart';

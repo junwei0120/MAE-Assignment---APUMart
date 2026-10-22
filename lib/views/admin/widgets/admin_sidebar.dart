@@ -33,7 +33,17 @@ class AdminSidebar extends StatelessWidget {
       icon: Icons.inventory_2_outlined,
       activeIcon: Icons.inventory_2,
       label: 'Products',
+    ), 
+    (
+      icon: Icons.category_outlined,
+      activeIcon: Icons.category_outlined,
+      label: 'Category',
     ),
+    (
+      icon: Icons.category_sharp,
+      activeIcon: Icons.category_sharp,
+      label: 'Sub-Category',
+    ), 
     (
       icon: Icons.receipt_long_outlined,
       activeIcon: Icons.receipt_long,

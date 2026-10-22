@@ -101,6 +101,7 @@ class _UhomePageState extends State<UhomePage> {
     showModalBottomSheet(
       context: context,
       showDragHandle: true,
+      backgroundColor: kPageBg,
       builder: (sheetContext) {
         final width = MediaQuery.sizeOf(sheetContext).width;
         return Padding(
@@ -178,9 +179,13 @@ class _UhomePageState extends State<UhomePage> {
               return _buildLoading();
             }
 
-            final products = productSnapshot.data!.docs
+            final productDocs = productSnapshot.data!.docs;
+            final products = productDocs
                 .map(Product.fromFirestore)
                 .toList();
+            final productDataById = <String, Map<String, dynamic>>{
+              for (final doc in productDocs) doc.id: doc.data(),
+            };
             return StreamBuilder<Set<String>>(
               stream: FavoritesService.watchIds(),
               builder: (context, favoritesSnapshot) {
@@ -197,6 +202,7 @@ class _UhomePageState extends State<UhomePage> {
                   categories,
                   products,
                   favoritesSnapshot.data!,
+                  productDataById,
                 );
               },
             );
@@ -225,6 +231,7 @@ class _UhomePageState extends State<UhomePage> {
     List<Category> categories,
     List<Product> products,
     Set<String> favoriteIds,
+    Map<String, Map<String, dynamic>> productDataById,
   ) {
     final scheme = Theme.of(context).colorScheme;
     final items = _visible(products);
@@ -246,26 +253,28 @@ class _UhomePageState extends State<UhomePage> {
     }
 
     return Scaffold(
-      extendBody: true,
-      resizeToAvoidBottomInset: false,
+      backgroundColor: kPageBg,
+      resizeToAvoidBottomInset: true,
       body: GestureDetector(
         onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
         child: CustomScrollView(
             slivers: [
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
                 sliver: SliverToBoxAdapter(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      _buildWelcomeHeader(),
+                      const SizedBox(height: 18),
                       _buildSearch(scheme),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 18),
                       _buildBanner(scheme, categories),
                       const SizedBox(height: 22),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('Featured categories', style: heading(19)),
+                          Text('Shop by category', style: heading(19)),
                           TextButton(
                             onPressed: () => _showAllCategories(categories),
                             style: TextButton.styleFrom(foregroundColor: kInk),
@@ -310,7 +319,7 @@ class _UhomePageState extends State<UhomePage> {
                 ),
               ),
               SliverPadding(
-                padding: const EdgeInsets.only(bottom: 100, left: 15,right: 15,top: 10),
+                padding: const EdgeInsets.only(bottom: 95,left: 15,right: 15,top: 15),
                 sliver: items.isEmpty
                     ? SliverToBoxAdapter(child: _buildEmpty())
                     : SliverGrid(
@@ -319,11 +328,16 @@ class _UhomePageState extends State<UhomePage> {
                               crossAxisCount: 2,
                               mainAxisSpacing: 14,
                               crossAxisSpacing: 14,
-                              mainAxisExtent: 262,
+                              mainAxisExtent: 286,
                             ),
                         delegate: SliverChildBuilderDelegate(
                           (context, i) =>
-                              _buildProductCard(items[i], scheme, favoriteIds),
+                              _buildProductCard(
+                            items[i],
+                            scheme,
+                            favoriteIds,
+                            productDataById[items[i].id] ?? const {},
+                          ),
                           childCount: items.length,
                         ),
                       ),
@@ -335,11 +349,49 @@ class _UhomePageState extends State<UhomePage> {
     );
   }
 
+  Widget _buildWelcomeHeader() {
+    return Row(
+      children: [
+        Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            color: kSeed.withAlpha(110),
+            borderRadius: BorderRadius.circular(15),
+          ),
+          child: const Icon(Icons.eco_rounded, color: kInk, size: 27),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Hello, campus shopper',
+                  style: TextStyle(fontSize: 13, color: kInk.withAlpha(160))),
+              const SizedBox(height: 3),
+              Text('Find your next favourite', style: heading(19)),
+            ],
+          ),
+        ),
+        Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: kLine),
+          ),
+          child: const Icon(Icons.shopping_bag_outlined, color: kInk),
+        ),
+      ],
+    );
+  }
+
   // ---- Search bar ----
   Widget _buildSearch(ColorScheme scheme) {
     OutlineInputBorder pill(Color c) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(999),
-      borderSide: BorderSide(color: c, width: 1.5),
+      borderRadius: BorderRadius.circular(17),
+      borderSide: BorderSide(color: c, width: 1.3),
     );
     return TextField(
       controller: _search,
@@ -352,14 +404,22 @@ class _UhomePageState extends State<UhomePage> {
       }),
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
-        hintText: 'Search books, gadgets, dorm gear',
-        prefixIcon: const Icon(Icons.search),
+        hintText: 'Search products, books, gadgets...',
+        prefixIcon: const Icon(Icons.search_rounded, color: kInk),
+        suffixIcon: _query.isEmpty ? const Icon(Icons.tune_rounded, color: kInk) : IconButton(
+          tooltip: 'Clear search',
+          onPressed: () {
+            _search.clear();
+            setState(() { _query = ''; _categoryId = null; _subCategoryId = null; });
+          },
+          icon: const Icon(Icons.close_rounded),
+        ),
         filled: true,
         fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
         border: pill(Colors.transparent),
         enabledBorder: pill(Colors.transparent),
-        focusedBorder: pill(kSeed),
+        focusedBorder: pill(kInk),
       ),
     );
   }
@@ -372,7 +432,7 @@ class _UhomePageState extends State<UhomePage> {
       stream: _firestore
           .collection('category')
           .doc(categoryId)
-          .collection('subcategory')
+          .collection('sub-category')
           .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
@@ -391,6 +451,9 @@ class _UhomePageState extends State<UhomePage> {
             scrollDirection: Axis.horizontal,
             children: [
               ChoiceChip(
+                backgroundColor: Colors.white,
+                selectedColor: const Color(0xFFE3F0DA),
+                side: BorderSide(color: kLine),
                 label: const Text('All'),
                 selected: _subCategoryId == null,
                 onSelected: (_) => setState(() => _subCategoryId = null),
@@ -398,8 +461,12 @@ class _UhomePageState extends State<UhomePage> {
               const SizedBox(width: 8),
               for (final subcategory in subcategories) ...[
                 ChoiceChip(
+                  backgroundColor: Colors.white,
+                  selectedColor: const Color(0xFFE3F0DA),
+                  side: BorderSide(color: kLine),
                   label: Text(
-                    subcategory.data()['subcategory']?.toString() ??
+                    subcategory.data()['name']?.toString() ??
+                        subcategory.data()['sub-category']?.toString() ??
                         subcategory.id,
                   ),
                   selected: _subCategoryId == subcategory.id,
@@ -420,7 +487,7 @@ class _UhomePageState extends State<UhomePage> {
     return Column(
       children: [
         SizedBox(
-          height: 176,
+          height: 190,
           child: PageView.builder(
             controller: _banner,
             itemCount: promos.length,
@@ -428,11 +495,16 @@ class _UhomePageState extends State<UhomePage> {
             itemBuilder: (context, i) {
               final p = promos[i];
               return Container(
-                padding: const EdgeInsets.all(18),
+                padding: const EdgeInsets.all(20),
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
-                  color: p.bg,
-                  borderRadius: BorderRadius.circular(22),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft, end: Alignment.bottomRight,
+                    colors: [p.bg, p.bg.withAlpha(220)],
+                  ),
+                  borderRadius: BorderRadius.circular(25),
+                  border: Border.all(color: Colors.white.withAlpha(170)),
+                  boxShadow: [BoxShadow(color: kInk.withAlpha(12), blurRadius: 18, offset: const Offset(0, 8))],
                 ),
                 child: Stack(
                   children: [
@@ -443,7 +515,7 @@ class _UhomePageState extends State<UhomePage> {
                         angle: 0.14,
                         child: Text(
                           p.emoji,
-                          style: const TextStyle(fontSize: 70),
+                          style: const TextStyle(fontSize: 76),
                         ),
                       ),
                     ),
@@ -459,7 +531,7 @@ class _UhomePageState extends State<UhomePage> {
                               Text(
                                 p.title,
                                 maxLines: 2,
-                                style: heading(22).copyWith(color: p.fg),
+                                style: heading(23).copyWith(color: p.fg, height: 1.12),
                               ),
                               const SizedBox(height: 6),
                               Text(
@@ -479,7 +551,9 @@ class _UhomePageState extends State<UhomePage> {
                             backgroundColor: p.ctaBg,
                             foregroundColor: p.ctaFg,
                             visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                           ),
                           child: Text(
                             p.cta,
@@ -515,13 +589,13 @@ class _UhomePageState extends State<UhomePage> {
     );
   }
 
-  // ---- Featured categories row (4 cells) ----
+  // ---- Featured categories row ----
   Widget _buildFeaturedCategories(
     ColorScheme scheme,
     List<Category> categories,
   ) {
     return SizedBox(
-      height: 88,
+      height: 100,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: categories.length,
@@ -530,26 +604,24 @@ class _UhomePageState extends State<UhomePage> {
           final category = categories[index];
           final isSelected = _categoryId == category.id;
           return SizedBox(
-            width: 90,
+            width: 96,
             child: Material(
-              color: isSelected ? kSeed.withAlpha(110) : Colors.white,
-              borderRadius: BorderRadius.circular(16),
+              color: isSelected ? const Color(0xFFE3F0DA) : Colors.white,
+              borderRadius: BorderRadius.circular(18),
               child: InkWell(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(18),
                 onTap: () => _setCategory(isSelected ? null : category.id),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 10,
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: isSelected ? kSeed : kLine),
                   ),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
-                        category.emoji,
-                        style: const TextStyle(fontSize: 24),
-                      ),
-                      const SizedBox(height: 4),
+                      Text(category.emoji, style: const TextStyle(fontSize: 25)),
+                      const SizedBox(height: 5),
                       Text(
                         category.name,
                         maxLines: 1,
@@ -558,9 +630,7 @@ class _UhomePageState extends State<UhomePage> {
                         style: TextStyle(
                           fontSize: 12.5,
                           color: kInk,
-                          fontWeight: isSelected
-                              ? FontWeight.w700
-                              : FontWeight.w500,
+                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                         ),
                       ),
                     ],
@@ -579,12 +649,29 @@ class _UhomePageState extends State<UhomePage> {
     Product p,
     ColorScheme scheme,
     Set<String> favoriteIds,
+    Map<String, dynamic> rawData,
   ) {
     final saved = favoriteIds.contains(p.id);
+    final offerPrice = _readOfferPrice(rawData);
+    final hasOffer = offerPrice != null &&
+        offerPrice > 0 &&
+        offerPrice < p.price;
+    final stock = _readStock(rawData);
+    final stockLabel = stock == null
+        ? null
+        : stock <= 0
+            ? 'Out of stock'
+            : stock <= 5
+                ? 'Only $stock left'
+                : '$stock in stock';
     return Material(
       color: Colors.white,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: BorderSide(color: kLine),
+      ),
       child: InkWell(
         onTap: () {
           Navigator.of(context).push(
@@ -602,11 +689,12 @@ class _UhomePageState extends State<UhomePage> {
                   Positioned.fill(
                     child: Container(
                       color: p.bg,
-                      alignment: Alignment.center,
                       child: p.imageUrl.isEmpty
                           ? Text(p.emoji, style: const TextStyle(fontSize: 52))
                           : CachedNetworkImage(
                               imageUrl: p.imageUrl,
+                              memCacheHeight: 400,
+                              memCacheWidth: 400,
                               fit: BoxFit.cover,
                               placeholder: (context, url) => Center(
                                 child: Text(
@@ -623,6 +711,56 @@ class _UhomePageState extends State<UhomePage> {
                             ),
                     ),
                   ),
+                  if (stockLabel != null)
+                    Positioned(
+                      left: 9,
+                      top: 9,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: stock != null && stock <= 5
+                              ? const Color(0xFFFFF0E8)
+                              : Colors.white.withAlpha(235),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          stockLabel,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: stock != null && stock <= 5
+                                ? const Color(0xFFB54724)
+                                : kInk,
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (hasOffer)
+                    Positioned(
+                      left: 9,
+                      bottom: 9,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFD94F45),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '${((p.price - offerPrice) / p.price * 100).round()}% OFF',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
                   Positioned(
                     top: 8,
                     right: 8,
@@ -636,8 +774,8 @@ class _UhomePageState extends State<UhomePage> {
                           customBorder: const CircleBorder(),
                           onTap: () => _toggleFavorite(p.id, saved),
                           child: SizedBox(
-                            width: 34,
-                            height: 34,
+                            width: 36,
+                            height: 36,
                             child: Icon(
                               saved ? Icons.favorite : Icons.favorite_border,
                               size: 19,
@@ -653,7 +791,7 @@ class _UhomePageState extends State<UhomePage> {
             ),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+              padding: const EdgeInsets.fromLTRB(13, 11, 13, 13),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
@@ -664,17 +802,43 @@ class _UhomePageState extends State<UhomePage> {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 14,
-                      fontWeight: FontWeight.w500,
+                      fontWeight: FontWeight.w600,
                       height: 1.25,
                       color: kInk,
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Text(
-                    money(p.price),
-                    style: heading(17).copyWith(color: kInk),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          money(hasOffer ? offerPrice : p.price),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: heading(17).copyWith(
+                            color: const Color(0xFF315C36),
+                          ),
+                        ),
+                      ),
+                      if (hasOffer) ...[
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            money(p.price),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: kInk.withAlpha(140),
+                              decoration: TextDecoration.lineThrough,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 3),
                   _buildRatingSummary(p),
                   const SizedBox(height: 2),
                   Text(
@@ -776,7 +940,8 @@ class _UhomePageState extends State<UhomePage> {
   }
 }
 
-const Color kPageBg = Color(0xFFF5F7F3);
+const Color kPageBg = Color(0xFFF6F8F4);
+const Color kLine = Color(0xFFE5EAE2);
 const Color kInk = Color(0xFF203128);
 const Color kSeed = Color(0xFFB8D9A6);
 const Color kHeart = Color(0xFFE85D75);
@@ -787,6 +952,42 @@ TextStyle heading(double size) => TextStyle(
   fontWeight: FontWeight.w700,
   height: 1.15,
 );
+
+double? _readOfferPrice(Map<String, dynamic> data) {
+  for (final key in [
+    'offerPrice',
+    'offer_price',
+    'discountPrice',
+    'discountedPrice',
+    'salePrice',
+  ]) {
+    final value = data[key];
+    if (value is num) return value.toDouble();
+    if (value is String) {
+      final parsed = double.tryParse(value.trim());
+      if (parsed != null) return parsed;
+    }
+  }
+  return null;
+}
+
+int? _readStock(Map<String, dynamic> data) {
+  for (final key in [
+    'stock',
+    'stockQuantity',
+    'quantity',
+    'availableStock',
+    'totalStock',
+  ]) {
+    final value = data[key];
+    if (value is num) return value.toInt();
+    if (value is String) {
+      final parsed = int.tryParse(value.trim());
+      if (parsed != null) return parsed;
+    }
+  }
+  return null;
+}
 
 String money(double value) => 'RM ${value.toStringAsFixed(2)}';
 

@@ -1,6 +1,12 @@
+
 const {
   onDocumentCreated,
 } = require("firebase-functions/v2/firestore");
+
+const {
+  onCall,
+  HttpsError,
+} = require("firebase-functions/v2/https");
 
 const {
   initializeApp,
@@ -11,12 +17,17 @@ const {
 } = require("firebase-admin/firestore");
 
 const {
+  getAuth,
+} = require("firebase-admin/auth");
+
+const {
   getMessaging,
 } = require("firebase-admin/messaging");
 
 initializeApp();
 
 const db = getFirestore();
+const auth = getAuth();
 
 
 // ======================================================
@@ -124,6 +135,8 @@ exports.createChatNotification = onDocumentCreated(
 );
 
 
+// 2. notification → sendNotificationToAndroid
+
 exports.sendNotificationToAndroid = onDocumentCreated(
     "notification/{userId}/items/{notificationId}",
     async (event) => {
@@ -222,3 +235,122 @@ exports.sendNotificationToAndroid = onDocumentCreated(
       return null;
     },
 );
+
+// 3. delete → user
+
+exports.deleteUser = onCall(
+  { region: "asia-southeast1" },
+  async (request) => {
+
+  console.log("deleteUser invoked");
+  console.log("Authenticated UID:", request.auth?.uid ?? null);
+  console.log("App project:", process.env.GCLOUD_PROJECT);
+
+  if (!request.auth) {
+    throw new HttpsError(
+      "unauthenticated",
+       "Callable request has no authenticated user.",
+    );
+  }
+
+  const adminUid = request.auth.uid;
+  const { uid } = request.data || {};
+
+  if (typeof uid !== "string" || !uid.trim()) {
+    throw new HttpsError(
+      "invalid-argument",
+      "A valid user UID is required.",
+    );
+  }
+
+  if (uid === adminUid) {
+    throw new HttpsError(
+      "failed-precondition",
+      "You cannot delete your own admin account.",
+    );
+  }
+
+  // Verify the caller's admin role.
+  const adminDoc = await db
+      .collection("users")
+      .doc(adminUid)
+      .get();
+
+  const roles = adminDoc.data()?.roles;
+
+  if (!adminDoc.exists ||
+      !Array.isArray(roles) ||
+      !roles.includes("admin")) {
+    throw new HttpsError(
+      "permission-denied",
+      "Only administrators can delete users.",
+    );
+  }
+
+  const userRef = db.collection("users").doc(uid);
+  const sellerRef = db.collection("sellers").doc(uid);
+
+  try {
+    // Delete products owned by this seller.
+    const products = await db
+        .collection("products")
+        .where("sellerId", "==", uid)
+        .get();
+
+    for (let i = 0; i < products.docs.length; i += 400) {
+      const batch = db.batch();
+
+      for (const product of products.docs.slice(i, i + 400)) {
+        batch.delete(product.ref);
+      }
+
+      await batch.commit();
+    }
+
+    // Delete seller applications.
+    // Change "uid" to "userId" if that is your field name.
+    const applications = await db
+        .collection("sellerApplications")
+        .where("uid", "==", uid)
+        .get();
+
+    for (let i = 0; i < applications.docs.length; i += 400) {
+      const batch = db.batch();
+
+      for (const application of applications.docs.slice(i, i + 400)) {
+        batch.delete(application.ref);
+      }
+
+      await batch.commit();
+    }
+
+    // Delete seller and user documents, including subcollections.
+    await db.recursiveDelete(sellerRef);
+    await db.recursiveDelete(userRef);
+
+    // Delete Firebase Authentication account.
+    try {
+      await auth.deleteUser(uid);
+    } catch (error) {
+      if (error.code !== "auth/user-not-found") {
+        throw error;
+      }
+    }
+
+    return {
+      success: true,
+      message: "User deleted successfully.",
+    };
+  } catch (error) {
+    console.error("deleteUser error:", error);
+
+    if (error instanceof HttpsError) {
+      throw error;
+    }
+
+    throw new HttpsError(
+      "internal",
+      "Deletion failed or was incomplete. Check Cloud Function logs.",
+    );
+  }
+});

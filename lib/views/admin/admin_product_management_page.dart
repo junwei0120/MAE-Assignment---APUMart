@@ -69,24 +69,7 @@ class _ProductManagementView extends StatelessWidget {
                       ),
                     ],
                   ),
-                  FilledButton.icon(
-                    onPressed: () => _showCreateCategoryDialog(context, vm),
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Category'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: colors.primary,
-                      foregroundColor: colors.onPrimary,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AdminDesign.lg,
-                        vertical: AdminDesign.md,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(
-                          AdminDesign.radiusSm,
-                        ),
-                      ),
-                    ),
-                  ),
+               
                 ],
               ),
               const SizedBox(height: AdminDesign.lg),
@@ -465,76 +448,6 @@ class _ProductManagementView extends StatelessWidget {
     );
   }
 
-  // ----------------------------------------------------------
-  // CREATE CATEGORY DIALOG
-  // ----------------------------------------------------------
-  void _showCreateCategoryDialog(
-    BuildContext context,
-    AdminProductManagementViewModel vm,
-  ) {
-    final nameCtrl = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-    final colors = Theme.of(context).colorScheme;
-
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: colors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AdminDesign.radiusLg),
-        ),
-        title: Text(
-          'New Category',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: colors.onSurface,
-          ),
-        ),
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            controller: nameCtrl,
-            autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'Category Name',
-              hintText: 'e.g. Electronics',
-            ),
-            validator: (v) =>
-                (v == null || v.trim().isEmpty) ? 'Enter a name' : null,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              if (!formKey.currentState!.validate()) return;
-              Navigator.pop(dialogContext);
-              final outcome = await vm.createCategory(nameCtrl.text);
-              if (!context.mounted) return;
-              if (outcome.ok) {
-                Toast.showSuccess(
-                  'Category created',
-                  context,
-                  const Icon(Icons.done),
-                );
-              } else {
-                Toast.showError(
-                  outcome.error ?? 'Failed',
-                  context,
-                  const Icon(Icons.error),
-                );
-              }
-            },
-            child: const Text('Create'),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 // ----------------------------------------------------------

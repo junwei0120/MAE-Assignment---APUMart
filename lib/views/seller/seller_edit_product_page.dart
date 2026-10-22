@@ -293,7 +293,7 @@ class _SellerEditProductPageState extends State<SellerEditProductPage>
 
       final maxPrice = prices.reduce((a, b) => a > b ? a : b);
 
-      final oldStatus = originalData['status'] == 'reject';
+      final oldStatus = originalData['status'] == 'rejected';
 
 
       // Update only editable fields.
@@ -819,7 +819,7 @@ return Wrap(
                 : _firestore
                       .collection('category')
                       .doc(_selectedCategoryId)
-                      .collection('subcategory')
+                      .collection('sub-category')
                       .snapshots(),
             builder: (context, snapshot) {
               if (_selectedCategoryId == null) {

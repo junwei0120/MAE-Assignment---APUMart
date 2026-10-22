@@ -1,6 +1,7 @@
 import 'package:apumart/services/database/cart_service.dart';
 import 'package:apumart/services/database/buyer_order_service.dart';
 import 'package:apumart/services/database/review_service.dart';
+import 'package:apumart/services/database/seller_order_service.dart';
 import 'package:apumart/models/product/product_model.dart';
 import 'package:apumart/views/buyer/product_detail_page.dart';
 import 'package:apumart/views/buyer/user_cart_page.dart';
@@ -191,31 +192,33 @@ class _UOrderPageState extends State<UOrderPage> {
 
   bool _matchesFilter(Map<String, dynamic> data, BuyerOrderFilter tab) {
     final status = data['status']?.toString().toLowerCase();
-    final paymentStatus = data['paymentStatus']?.toString().toLowerCase();
-    final orderShippingStatus = _legacyShippingStatus(status);
     final rawItems = data['items'];
     final items = rawItems is List
         ? rawItems.whereType<Map>().toList()
         : <Map>[];
+    final sellerIds = <String>{
+      if (data['sellerIds'] is List)
+        ...(data['sellerIds'] as List).whereType<String>(),
+      ...items
+          .map((item) => item['sellerId']?.toString() ?? '')
+          .where((sellerId) => sellerId.isNotEmpty),
+    };
+    final sellerStatuses = sellerIds
+        .map(
+          (sellerId) => SellerOrderService.orderStatusForSeller(data, sellerId),
+        )
+        .toList();
 
     return switch (tab) {
       BuyerOrderFilter.all => true,
       BuyerOrderFilter.toPay =>
-        status != 'cancelled' &&
-            status != 'collected' &&
-            paymentStatus != 'paid',
+        status != 'cancelled' && sellerStatuses.contains('to_pay'),
       BuyerOrderFilter.toShip =>
-        status != 'cancelled' &&
-            paymentStatus == 'paid' &&
-            (items.any((item) => item['shippingStatus'] == 'to_ship') ||
-                orderShippingStatus == 'to_ship'),
+        status != 'cancelled' && sellerStatuses.contains('to_ship'),
       BuyerOrderFilter.toReceive =>
-        status != 'cancelled' &&
-            status != 'collected' &&
-            paymentStatus == 'paid' &&
-            (items.any((item) => item['shippingStatus'] == 'to_receive') ||
-                orderShippingStatus == 'to_receive'),
-      BuyerOrderFilter.completed => status == 'collected',
+        status != 'cancelled' && sellerStatuses.contains('to_receive'),
+      BuyerOrderFilter.completed =>
+        status == 'collected' || sellerStatuses.contains('completed'),
       BuyerOrderFilter.cancelled => status == 'cancelled',
     };
   }
@@ -250,7 +253,7 @@ class _OrderCardState extends State<_OrderCard> {
     }
   }
 
-  Future<void> _markCollected() async {
+  Future<void> _markCollected(String sellerId) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -275,7 +278,7 @@ class _OrderCardState extends State<_OrderCard> {
 
     setState(() => _updating = true);
     try {
-      await ReviewService.markOrderCollected(widget.order.id);
+      await ReviewService.markOrderCollected(widget.order.id, sellerId);
       if (!mounted) return;
       DefaultTabController.of(context)
           .animateTo(BuyerOrderFilter.completed.index);
@@ -292,7 +295,7 @@ class _OrderCardState extends State<_OrderCard> {
     }
   }
 
-  Future<void> _requestReturnRefund() async {
+  Future<void> _requestReturnRefund(String sellerId) async {
     final request = await showDialog<({String type, String reason})>(
       context: context,
       builder: (_) => const _ReturnRefundDialog(),
@@ -303,6 +306,7 @@ class _OrderCardState extends State<_OrderCard> {
     try {
       await BuyerOrderService.requestReturnRefund(
         orderId: widget.order.id,
+        sellerId: sellerId,
         requestType: request.type,
         reason: request.reason,
       );
@@ -333,9 +337,7 @@ class _OrderCardState extends State<_OrderCard> {
         data['paymentStatus']?.toString().toLowerCase() ?? 'pending';
     final returnRequestStatus = data['returnRequestStatus']?.toString() ?? '';
     final returnRequestType = data['returnRequestType']?.toString() ?? 'return';
-    final hasActiveRefundRequest =
-        returnRequestType == 'refund' &&
-        (returnRequestStatus == 'pending' || returnRequestStatus == 'approved');
+    final rawSellerReturnRequests = data['sellerReturnRequests'];
     final totalQuantity = orderItems.fold<int>(0, (runningTotal, item) {
       final quantity = item['quantity'];
       return runningTotal + (quantity is num ? quantity.toInt() : 1);
@@ -356,34 +358,68 @@ class _OrderCardState extends State<_OrderCard> {
     final totalValue = total is num
         ? total.toDouble()
         : subtotalValue + shippingFeeValue;
-    final sellerNames = orderItems
-        .map((item) => item['seller']?.toString().trim() ?? '')
-        .where((name) => name.isNotEmpty && name != 'Seller')
-        .toSet();
-    final sellerName = sellerNames.isEmpty
-        ? 'Campus seller'
-        : sellerNames.join(', ');
+    final itemsBySeller = <String, List<Map>>{};
+    for (final item in orderItems) {
+      final sellerId = item['sellerId']?.toString() ?? '';
+      final sellerName = item['seller']?.toString().trim() ?? '';
+      final sellerKey = sellerId.isNotEmpty
+          ? sellerId
+          : sellerName.isNotEmpty
+          ? sellerName
+          : 'campus-seller';
+      itemsBySeller.putIfAbsent(sellerKey, () => []).add(item);
+    }
+    final hasConfirmedSeller = itemsBySeller.keys.any((sellerId) {
+      return SellerOrderService.paymentStatusForSeller(data, sellerId) ==
+          'paid';
+    });
+    final shopStatuses = itemsBySeller.keys
+        .map(
+          (sellerId) => SellerOrderService.orderStatusForSeller(data, sellerId),
+        )
+        .toList();
     final allItemsShipped =
-        paymentStatus == 'paid' &&
-        orderItems.isNotEmpty &&
-        orderItems.every(
-          (item) =>
-              item['shippingStatus'] == 'to_receive' ||
-              legacyShippingStatus == 'to_receive',
+        shopStatuses.isNotEmpty &&
+        shopStatuses.every(
+          (shopStatus) =>
+              shopStatus == 'to_receive' || shopStatus == 'completed',
         );
-    final parcelReadyToShip =
-        paymentStatus == 'paid' &&
-            orderItems.any((item) => item['shippingStatus'] == 'to_ship') ||
-        paymentStatus == 'paid' && legacyShippingStatus == 'to_ship';
+    final parcelReadyToShip = shopStatuses.contains('to_ship');
     final isCancelled = status == 'cancelled';
     final isDelivered = status == 'collected';
-    final showDeliveryBanner =
-        paymentStatus == 'paid' && (allItemsShipped || isDelivered);
+    final allShopsCompleted =
+        shopStatuses.isNotEmpty &&
+        shopStatuses.every((shopStatus) => shopStatus == 'completed');
+    final hasRefundCompleted = rawSellerReturnRequests is Map
+        ? rawSellerReturnRequests.values.whereType<Map>().any(
+            (request) =>
+                request['type'] == 'refund' && request['status'] == 'refunded',
+          )
+        : returnRequestType == 'refund' && returnRequestStatus == 'refunded';
+    final showDeliveryBanner = allShopsCompleted || allItemsShipped;
+    final distinctShopStatuses = shopStatuses.toSet();
+    final overallStatusLabel = isCancelled
+        ? 'CANCELLED'
+        : allShopsCompleted
+        ? hasRefundCompleted
+              ? 'REFUND'
+              : 'COMPLETED'
+        : itemsBySeller.length == 1 && hasRefundCompleted
+        ? 'REFUND'
+        : distinctShopStatuses.length > 1
+        ? 'MULTIPLE SHOP STATUS'
+        : shopStatuses.isEmpty
+        ? status.toUpperCase()
+        : switch (shopStatuses.first) {
+            'to_pay' => 'TO PAY',
+            'to_ship' => 'TO SHIP',
+            'to_receive' => 'TO RECEIVE',
+            'completed' => 'COMPLETED',
+            _ => status.toUpperCase(),
+          };
     final deliveryDate = isDelivered
         ? _asDate(data['collectedAt']) ?? _latestShippedAt(orderItems)
         : _latestShippedAt(orderItems);
-    final canRequestReturn =
-        paymentStatus == 'paid' && (allItemsShipped || isDelivered);
 
     return Card(
       color: Colors.white,
@@ -397,11 +433,12 @@ class _OrderCardState extends State<_OrderCard> {
           children: [
             Row(
               children: [
-                const Icon(Icons.storefront_outlined, size: 18),
+                const Icon(Icons.receipt_long_outlined, size: 18),
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(
-                    sellerName,
+                    'Order summary · $totalQuantity item'
+                    '${totalQuantity == 1 ? '' : 's'}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -412,13 +449,7 @@ class _OrderCardState extends State<_OrderCard> {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  _orderStatusLabel(
-                    status,
-                    paymentStatus,
-                    orderItems,
-                    returnRequestType,
-                    returnRequestStatus,
-                  ),
+                  overallStatusLabel,
                   style: TextStyle(
                     color: isDelivered || allItemsShipped
                         ? const Color(0xFFD95B46)
@@ -429,15 +460,236 @@ class _OrderCardState extends State<_OrderCard> {
               ],
             ),
             const SizedBox(height: 12),
-            for (final item in orderItems)
-              _OrderProductRow(
-                item: item,
-                orderId: widget.order.id,
-                isCollected: isDelivered,
-                isCancelled: isCancelled,
-                showShippingStatus: paymentStatus == 'paid',
-                fallbackShippingStatus: legacyShippingStatus,
+            for (final entry in itemsBySeller.entries) ...[
+              Builder(
+                builder: (context) {
+                  final shopItems = entry.value;
+                  final firstItem = shopItems.first;
+                  final shopName =
+                      firstItem['seller']?.toString().trim().isNotEmpty == true
+                      ? firstItem['seller'].toString().trim()
+                      : 'Campus seller';
+                  final shopPaymentStatus =
+                      SellerOrderService.paymentStatusForSeller(
+                        data,
+                        firstItem['sellerId']?.toString() ?? entry.key,
+                      );
+                  final shopOrderStatus =
+                      SellerOrderService.orderStatusForSeller(data, entry.key);
+                  final rawShopRequest = rawSellerReturnRequests is Map
+                      ? rawSellerReturnRequests[entry.key]
+                      : null;
+                  final shopRequest = rawShopRequest is Map
+                      ? rawShopRequest
+                      : null;
+                  final legacyRequestApplies =
+                      shopRequest == null &&
+                      returnRequestStatus.isNotEmpty &&
+                      (itemsBySeller.length == 1 ||
+                          (data['sellerIds'] is List &&
+                              (data['sellerIds'] as List).length == 1));
+                  final shopRequestType =
+                      shopRequest?['type']?.toString() ??
+                      (legacyRequestApplies ? returnRequestType : '');
+                  final shopRequestStatus =
+                      shopRequest?['status']?.toString() ??
+                      (legacyRequestApplies ? returnRequestStatus : '');
+                  final shopQuantity = shopItems.fold<int>(0, (
+                    runningTotal,
+                    item,
+                  ) {
+                    final quantity = item['quantity'];
+                    return runningTotal +
+                        (quantity is num ? quantity.toInt() : 1);
+                  });
+                  final shopSubtotal = shopItems.fold<double>(0, (
+                    runningTotal,
+                    item,
+                  ) {
+                    final price = item['price'];
+                    final quantity = item['quantity'];
+                    return runningTotal +
+                        (price is num ? price.toDouble() : 0) *
+                            (quantity is num ? quantity.toInt() : 1);
+                  });
+                  final shopAllShipped =
+                      shopItems.isNotEmpty &&
+                      shopItems.every(
+                        (item) =>
+                            item['shippingStatus'] == 'to_receive' ||
+                            legacyShippingStatus == 'to_receive',
+                      );
+                  final shopHasReadyItem = shopItems.any(
+                    (item) =>
+                        item['shippingStatus'] == 'to_ship' ||
+                        legacyShippingStatus == 'to_ship',
+                  );
+                  final shopStatusLabel = switch (shopOrderStatus) {
+                    'to_pay' => 'TO PAY · WAITING FOR SELLER',
+                    'to_ship' => 'TO SHIP',
+                    'to_receive' => 'TO RECEIVE',
+                    'completed' => 'COMPLETED',
+                    'cancelled' => 'CANCELLED',
+                    _ =>
+                      shopPaymentStatus != 'paid'
+                          ? 'TO PAY · WAITING FOR SELLER'
+                          : shopAllShipped
+                          ? 'TO RECEIVE'
+                          : shopHasReadyItem
+                          ? 'TO SHIP'
+                          : 'PAYMENT CONFIRMED',
+                  };
+                  final shopRefundCompleted =
+                      shopRequestType == 'refund' &&
+                      shopRequestStatus == 'refunded';
+                  final displayedShopStatus = shopRefundCompleted
+                      ? 'REFUND'
+                      : shopStatusLabel;
+                  final shopCanRequestReturn =
+                      !isCancelled &&
+                      !shopRefundCompleted &&
+                      (shopOrderStatus == 'to_receive' ||
+                          shopOrderStatus == 'completed');
+                  final shopHasActiveRefund =
+                      shopRequestType == 'refund' &&
+                      (shopRequestStatus == 'pending' ||
+                          shopRequestStatus == 'approved');
+
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.black12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.storefront_outlined, size: 18),
+                            const SizedBox(width: 7),
+                            Expanded(
+                              child: Text(
+                                shopName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 15,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                displayedShopStatus,
+                                textAlign: TextAlign.end,
+                                style: TextStyle(
+                                  color:
+                                      shopOrderStatus == 'completed' ||
+                                          shopOrderStatus == 'to_receive'
+                                      ? const Color(0xFF258F82)
+                                      : Theme.of(context).colorScheme.primary,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        for (final item in shopItems)
+                          _OrderProductRow(
+                            item: item,
+                            orderId: widget.order.id,
+                            isCollected: shopOrderStatus == 'completed',
+                            isCancelled: isCancelled,
+                            showShippingStatus: shopPaymentStatus == 'paid',
+                            fallbackShippingStatus: legacyShippingStatus,
+                          ),
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            '$shopQuantity item'
+                            '${shopQuantity == 1 ? '' : 's'} · '
+                            'RM ${shopSubtotal.toStringAsFixed(2)}',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        if (shopRequestStatus.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: shopRequestStatus == 'rejected'
+                                  ? const Color(0xFFFFF0EF)
+                                  : const Color(0xFFF0F5FA),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              '${shopRequestType == 'refund' ? 'Refund' : 'Return'} '
+                              'request: ${shopRequestStatus.toUpperCase()}'
+                              '${shopRequestStatus == 'approved' && shopRequestType == 'refund' ? '. Contact the seller to arrange the refund.' : ''}'
+                              '${shopRequest?['reason'] == null ? '' : '\nReason: ${shopRequest!['reason']}'}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (shopCanRequestReturn) ...[
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: OutlinedButton(
+                              onPressed:
+                                  _updating ||
+                                      shopRequestStatus == 'pending' ||
+                                      shopRequestStatus == 'approved'
+                                  ? null
+                                  : () => _requestReturnRefund(entry.key),
+                              child: Text(
+                                shopRequestStatus == 'pending'
+                                    ? 'Request pending'
+                                    : shopRequestStatus == 'approved'
+                                    ? 'Request approved'
+                                    : shopRequestStatus == 'rejected'
+                                    ? 'Request again'
+                                    : 'Return/Refund from $shopName',
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (shopOrderStatus == 'to_receive' &&
+                            !shopHasActiveRefund &&
+                            !isCancelled) ...[
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: OutlinedButton(
+                              onPressed: _updating
+                                  ? null
+                                  : () => _markCollected(entry.key),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFFE45F49),
+                                side: const BorderSide(
+                                  color: Color(0xFFE45F49),
+                                ),
+                              ),
+                              child: Text(
+                                _updating ? 'Updating…' : 'Confirm received',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  );
+                },
               ),
+            ],
             const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerRight,
@@ -529,67 +781,9 @@ class _OrderCardState extends State<_OrderCard> {
               const SizedBox(height: 12),
               const Text('This order has been cancelled.'),
             ],
-            if (returnRequestStatus.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: returnRequestStatus == 'rejected'
-                      ? const Color(0xFFFFF0EF)
-                      : const Color(0xFFF0F5FA),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  '${returnRequestType == 'refund' ? 'Refund' : 'Return'} '
-                  'request: ${returnRequestStatus.toUpperCase()}'
-                  '${returnRequestStatus == 'approved' && returnRequestType == 'refund' ? '. Contact the seller to arrange the refund.' : ''}',
-                  style: const TextStyle(fontWeight: FontWeight.w500),
-                ),
-              ),
-            ],
-            if ((canRequestReturn && !isCancelled) ||
-                (allItemsShipped && !isDelivered && !isCancelled)) ...[
-              const SizedBox(height: 14),
-              Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 10,
-                runSpacing: 8,
-                children: [
-                  if (canRequestReturn)
-                    OutlinedButton(
-                      onPressed:
-                          _updating ||
-                              returnRequestStatus == 'pending' ||
-                              returnRequestStatus == 'approved'
-                          ? null
-                          : _requestReturnRefund,
-                      child: Text(
-                        returnRequestStatus == 'pending'
-                            ? 'Request pending'
-                            : returnRequestStatus == 'approved'
-                            ? 'Request approved'
-                            : returnRequestStatus == 'rejected'
-                            ? 'Request again'
-                            : 'Return/Refund',
-                      ),
-                    ),
-                  if (allItemsShipped &&
-                      !isDelivered &&
-                      !isCancelled &&
-                      !hasActiveRefundRequest)
-                    OutlinedButton(
-                      onPressed: _updating ? null : _markCollected,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFFE45F49),
-                        side: const BorderSide(color: Color(0xFFE45F49)),
-                      ),
-                      child: Text(_updating ? 'Updating…' : 'Confirm received'),
-                    ),
-                ],
-              ),
-            ] else if (!isCancelled &&
+            if (!isCancelled &&
                 !isDelivered &&
+                !hasConfirmedSeller &&
                 (paymentStatus == 'pending' ||
                     paymentStatus == 'awaiting_seller_confirmation')) ...[
               const SizedBox(height: 12),
@@ -626,13 +820,14 @@ class _OrderCardState extends State<_OrderCard> {
               ),
             ] else if (!isCancelled &&
                 !isDelivered &&
-                paymentStatus == 'awaiting_seller_confirmation') ...[
+                hasConfirmedSeller &&
+                paymentStatus != 'paid') ...[
               const SizedBox(height: 12),
               const Align(
                 alignment: Alignment.centerRight,
                 child: Chip(
                   avatar: Icon(Icons.hourglass_top, size: 18),
-                  label: Text('Waiting for seller'),
+                  label: Text('Waiting for other shops'),
                 ),
               ),
             ],
@@ -640,31 +835,6 @@ class _OrderCardState extends State<_OrderCard> {
         ),
       ),
     );
-  }
-
-  String _orderStatusLabel(
-    String status,
-    String paymentStatus,
-    List<Map> orderItems,
-    String returnRequestType,
-    String returnRequestStatus,
-  ) {
-    if (status == 'cancelled') return 'CANCELLED';
-    if (returnRequestStatus == 'approved') {
-      return returnRequestType == 'refund' ? 'REFUND' : 'RETURN';
-    }
-    if (status == 'collected') return 'COLLECTED';
-    if (paymentStatus != 'paid') return 'WAITING FOR SELLER APPROVAL';
-    final legacyShippingStatus = _legacyShippingStatus(status);
-    if (legacyShippingStatus == 'to_ship' ||
-        orderItems.any((item) => item['shippingStatus'] == 'to_ship')) {
-      return 'READY FOR SHIP';
-    }
-    if (legacyShippingStatus == 'to_receive' ||
-        orderItems.any((item) => item['shippingStatus'] == 'to_receive')) {
-      return 'TO RECEIVE';
-    }
-    return status.toUpperCase();
   }
 
   DateTime? _asDate(Object? value) {

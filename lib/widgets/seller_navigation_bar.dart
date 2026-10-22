@@ -23,8 +23,8 @@ class SellerNavigationBarPage extends StatelessWidget {
         Icon(icon, color: color),
         if (count > 0)
           Positioned(
-            right: -10,
-            top: -8,
+            right: -5,
+            top: -4,
             child: Container(
               constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
@@ -82,7 +82,7 @@ class SellerNavigationBarPage extends StatelessWidget {
                   items: [
                     CurvedNavigationBarItem(
                       child: Icon(Icons.home_outlined, color: theme.primary),
-                      label: "Home",
+                      label: "Home",labelStyle: TextStyle(fontSize: 13)
                     ),
                     CurvedNavigationBarItem(
                       child: _countedIcon(
@@ -90,22 +90,22 @@ class SellerNavigationBarPage extends StatelessWidget {
                           messageCount,
                           theme.primary,
                         ),
-                      label: "Message",
+                      label: "Message",labelStyle: TextStyle(fontSize: 13)
                     ),
                     CurvedNavigationBarItem(
                       child: Icon(
                         Icons.add_circle_outline,
                         color: theme.primary,
                       ),
-                      label: "Add PDT",
+                      label: "Product",labelStyle: TextStyle(fontSize: 13)
                     ),
                     CurvedNavigationBarItem(
                       child: Icon(Icons.shopping_cart, color: theme.primary),
-                      label: "Order",
+                      label: "Order",labelStyle: TextStyle(fontSize: 13)
                     ),
                     CurvedNavigationBarItem(
                       child: Icon(Icons.person, color: theme.primary),
-                      label: "Me",
+                      label: "Me",labelStyle: TextStyle(fontSize: 13)
                     ),
                   ],
                 ),

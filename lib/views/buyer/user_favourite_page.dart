@@ -1,3 +1,5 @@
+
+import 'package:apumart/views/buyer/user_home_page.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -6,8 +8,6 @@ import 'package:apumart/services/database/favorites_service.dart';
 import 'package:apumart/models/product/product_model.dart';
 import 'package:apumart/views/buyer/product_detail_page.dart'
     show ProductDetailPage;
-
-import 'user_home_page.dart';
 
 class UFavouritePage extends StatelessWidget {
   const UFavouritePage({super.key});

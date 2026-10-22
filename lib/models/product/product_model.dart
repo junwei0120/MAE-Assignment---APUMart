@@ -89,7 +89,6 @@ class Product {
       categoryName: categoryName.isEmpty ? 'Campus item' : categoryName,
       seller:
           data['shopName']?.toString() ??
-          data['sellerName']?.toString() ??
           'Campus seller',
       price: price,
       imageUrl: coverImage,
@@ -146,14 +145,18 @@ String categoryEmoji(String category) {
   }
   if (value.contains('image') ||
       value.contains('picture') ||
+      value.contains('ticket') ||
       value.contains('photo')) {
     return '🖼️';
   }
-  if (value.contains('book')) return '📚';
-  if (value.contains('electronic') || value.contains('gadget')) return '🎧';
-  if (value.contains('cloth') || value.contains('fashion')) return '👕';
+  if (value.contains('books')) return '📚';
+  if (value.contains('electronic') || value.contains('gadget')) return '📱';
+  if (value.contains('clothes') || value.contains('fashion')) return '👕';
   if (value.contains('home') || value.contains('dorm')) return '🪴';
   if (value.contains('sport')) return '⚽';
-  if (value.contains('food')) return '🍱';
+  if (value.contains('shoes')) return '👟'; 
+  if (value.contains('bags')) return '👜'; 
+  if (value.contains('watches')) return '⌚'; 
+  if (value.contains('Cameras')) return '📷';
   return '🛍️';
 }

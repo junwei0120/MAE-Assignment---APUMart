@@ -14,7 +14,8 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 class AddProduct extends StatefulWidget {
-  const AddProduct({super.key});
+  final Map<String, dynamic> selleralldata;
+  const AddProduct({super.key, required this.selleralldata});
 
   @override
   State<AddProduct> createState() => _AddProductState();
@@ -136,7 +137,10 @@ class _AddProductState extends State<AddProduct>
       // Create a product document ID first
       final productRef = firestore.collection('products').doc();
       final productId = productRef.id;
+      
+      final sellername = widget.selleralldata['shopName'];
 
+      
       // Upload product images
       final List<String> imageUrls = [];
 
@@ -194,6 +198,7 @@ class _AddProductState extends State<AddProduct>
         'brand': brand,
         'name': name,
         'description': description,
+        'shopName':sellername,
 
         'categoryId': _selectedCategoryId,
         'categoryName': _selectedCategoryName,
@@ -803,7 +808,7 @@ class _AddProductState extends State<AddProduct>
                   );
 
                   setState(() {
-                    _selectedCategoryId = value;
+                    _selectedCategoryId = selectedDoc.id;
                     _selectedCategoryName =
                         selectedDoc.data()['category']?.toString() ??
                         selectedDoc.id;
@@ -826,7 +831,7 @@ class _AddProductState extends State<AddProduct>
                 : firestore
                       .collection('category')
                       .doc(_selectedCategoryId)
-                      .collection('subcategory')
+                      .collection('sub-category')
                       .snapshots(),
             builder: (context, snapshot) {
               if (_selectedCategoryId == null) {

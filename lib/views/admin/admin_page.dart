@@ -1,8 +1,10 @@
 import 'package:apumart/views/admin/admin_analytics_page.dart';
+import 'package:apumart/views/admin/admin_category_page.dart';
 import 'package:apumart/views/admin/admin_complaints_page.dart';
 import 'package:apumart/views/admin/admin_dashboard_page.dart';
 import 'package:apumart/views/admin/admin_product_management_page.dart';
 import 'package:apumart/views/admin/admin_seller_applications_page.dart';
+import 'package:apumart/views/admin/admin_subcategory_page.dart';
 import 'package:apumart/views/admin/admin_user_management_page.dart';
 import 'package:apumart/views/admin/widgets/admin_app_bar.dart';
 import 'package:apumart/views/admin/widgets/admin_design.dart';
@@ -26,6 +28,8 @@ class _AdminPageState extends State<AdminPage> {
     'Manage Users',
     'Seller Applications',
     'Manage Products',
+    'Category',
+    'Sub-Category',
     'Reports & Complaints',
     'System Analytics',
   ];
@@ -35,6 +39,8 @@ class _AdminPageState extends State<AdminPage> {
     AdminUserManagementPage(),
     AdminSellerApplicationsPage(),
     AdminProductManagementPage(),
+    AdminCategoryPage(),
+    AdminSubCategoryPage(),
     AdminComplaintsPage(),
     AdminAnalyticsPage(),
   ];
@@ -122,47 +128,56 @@ class _AdminPageState extends State<AdminPage> {
         ],
       ),
       // 👇 Bottom nav now has "Reports" instead of "More"
+      
       bottomNavigationBar: isMobile
           ? NavigationBar(
-              selectedIndex: _index > 4 ? 4 : _index,
-              onDestinationSelected: (i) => _onSelect(i),
+              selectedIndex: _index >= 6
+                  ? 4
+                  : _index >= 3
+                      ? 3
+                      : _index,
+              onDestinationSelected: (i) {
+                const pageIndexes = [0, 1, 2, 3, 6];
+                _onSelect(pageIndexes[i]);
+              },
               height: 68,
               backgroundColor: brightness == Brightness.light
                   ? colors.surfaceContainerLowest
                   : colors.surfaceContainer,
               surfaceTintColor: Colors.transparent,
               indicatorColor: colors.primary.withValues(alpha: 0.15),
-              labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
+              labelBehavior:
+                  NavigationDestinationLabelBehavior.onlyShowSelected,
               destinations: [
                 NavigationDestination(
-                  icon: Icon(Icons.home_outlined, color: colors.onSurfaceVariant),
+                  icon: Icon(Icons.home_outlined),
                   selectedIcon: Icon(Icons.home, color: colors.primary),
                   label: 'Home',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.people_outline, color: colors.onSurfaceVariant),
+                  icon: Icon(Icons.people_outline),
                   selectedIcon: Icon(Icons.people, color: colors.primary),
                   label: 'Users',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.storefront_outlined, color: colors.onSurfaceVariant),
+                  icon: Icon(Icons.storefront_outlined),
                   selectedIcon: Icon(Icons.storefront, color: colors.primary),
                   label: 'Sellers',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.inventory_2_outlined, color: colors.onSurfaceVariant),
+                  icon: Icon(Icons.inventory_2_outlined),
                   selectedIcon: Icon(Icons.inventory_2, color: colors.primary),
                   label: 'Products',
                 ),
-                // 👇 Replaced "More" with "Reports"
                 NavigationDestination(
-                  icon: Icon(Icons.report_problem_outlined, color: colors.onSurfaceVariant),
-                  selectedIcon: Icon(Icons.report_problem, color: colors.primary),
+                  icon: Icon(Icons.report_problem_outlined),
+                  selectedIcon: Icon(Icons.report_problem_outlined, color: colors.primary),
                   label: 'Reports',
                 ),
               ],
             )
           : null,
+
     );
   }
 }

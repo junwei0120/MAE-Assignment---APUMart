@@ -8,7 +8,10 @@ class ReviewService {
   static CollectionReference<Map<String, dynamic>> _orders() =>
       FirebaseFirestore.instance.collection('orders');
 
-  static Future<void> markOrderCollected(String orderId) async {
+  static Future<void> markOrderCollected(
+    String orderId,
+    String sellerId,
+  ) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) throw StateError('Sign in to update your order.');
 
@@ -23,17 +26,48 @@ class ReviewService {
         throw StateError('A cancelled order cannot be collected.');
       }
       if (data['status'] == 'collected') return;
-      if (data['returnRequestType'] == 'refund' &&
+      final rawSellerRequests = data['sellerReturnRequests'];
+      final rawSellerRequest = rawSellerRequests is Map
+          ? rawSellerRequests[sellerId]
+          : null;
+      final hasActiveSellerRefund =
+          rawSellerRequest is Map &&
+          rawSellerRequest['type'] == 'refund' &&
+          (rawSellerRequest['status'] == 'pending' ||
+              rawSellerRequest['status'] == 'approved');
+      final rawSellerIds = data['sellerIds'];
+      final legacyRequestBelongsToSeller =
+          data['sellerId'] == sellerId ||
+          (rawSellerIds is List &&
+              rawSellerIds.length == 1 &&
+              rawSellerIds.first == sellerId);
+      final hasActiveLegacyRefund =
+          legacyRequestBelongsToSeller &&
+          data['returnRequestType'] == 'refund' &&
           (data['returnRequestStatus'] == 'pending' ||
-              data['returnRequestStatus'] == 'approved')) {
+              data['returnRequestStatus'] == 'approved');
+      if (hasActiveSellerRefund || hasActiveLegacyRefund) {
         throw StateError(
           'This order has an active refund request and cannot be confirmed received.',
         );
       }
-      if (data['paymentStatus'] != 'paid') {
-        throw StateError('Confirm receipt only after payment is confirmed.');
+      final rawSellerStatuses = data['sellerPaymentStatuses'];
+      final sellerPaymentStatus = rawSellerStatuses is Map
+          ? rawSellerStatuses[sellerId]?.toString() ??
+                (data['paymentStatus'] == 'paid' ? 'paid' : 'pending')
+          : data['paymentStatus']?.toString() ?? 'pending';
+      if (sellerPaymentStatus != 'paid') {
+        throw StateError('This shop has not confirmed payment.');
       }
       final rawItems = data['items'];
+      if (rawItems is! List) throw StateError('Order has no items.');
+      final sellerItems = rawItems.whereType<Map>().where(
+        (item) => item['sellerId'] == sellerId,
+      );
+      final itemsToReceive = sellerItems.toList();
+      if (itemsToReceive.isEmpty) {
+        throw StateError('This order does not contain this shop’s products.');
+      }
       final legacyStatus = data['status']
           ?.toString()
           .trim()
@@ -41,39 +75,51 @@ class ReviewService {
           .replaceAll('_', ' ');
       final legacyOrderShipped =
           legacyStatus == 'shipped' || legacyStatus == 'to receive';
-      final allReadyToShip =
-          rawItems is List &&
-          rawItems.isNotEmpty &&
-          rawItems.whereType<Map>().every(
-            (item) =>
-                item['shippingStatus'] == 'to_receive' || legacyOrderShipped,
-          );
+      final allReadyToShip = itemsToReceive.every(
+        (item) => item['shippingStatus'] == 'to_receive' || legacyOrderShipped,
+      );
       if (!allReadyToShip) {
         throw StateError('The seller has not shipped all items yet.');
       }
+      final rawOrderStatuses = data['sellerOrderStatuses'];
+      final sellerOrderStatuses = rawOrderStatuses is Map
+          ? Map<String, dynamic>.from(rawOrderStatuses)
+          : <String, dynamic>{};
+      sellerOrderStatuses[sellerId] = 'completed';
+      final rawOrderSellerIds = data['sellerIds'];
+      final sellerIds = rawOrderSellerIds is List
+          ? rawOrderSellerIds.whereType<String>().toSet()
+          : rawItems
+                .whereType<Map>()
+                .map((item) => item['sellerId']?.toString() ?? '')
+                .where((id) => id.isNotEmpty)
+                .toSet();
+      final allSellersCompleted = sellerIds.every(
+        (id) => sellerOrderStatuses[id] == 'completed',
+      );
       transaction.update(order, {
+        'sellerOrderStatuses': sellerOrderStatuses,
+        if (allSellersCompleted) ...{
+          'status': 'collected',
+          'collectedAt': FieldValue.serverTimestamp(),
+        },
         if (legacyOrderShipped)
           'items': rawItems.map((rawItem) {
             if (rawItem is! Map) return rawItem;
             final item = Map<String, dynamic>.from(rawItem);
-            item['shippingStatus'] = 'to_receive';
+            if (item['sellerId'] == sellerId) {
+              item['shippingStatus'] = 'to_receive';
+            }
             return item;
           }).toList(),
-        'status': 'collected',
-        'collectedAt': FieldValue.serverTimestamp(),
       });
-      final sellerIds = data['sellerIds'];
-      if (sellerIds is List) {
-        for (final sellerId in sellerIds.whereType<String>().toSet()) {
-          OrderNotificationService.addToTransaction(
-            transaction,
-            userId: sellerId,
-            title: 'Buyer confirmed receipt',
-            message: 'The buyer confirmed receipt of order $orderId.',
-            orderId: orderId,
-          );
-        }
-      }
+      OrderNotificationService.addToTransaction(
+        transaction,
+        userId: sellerId,
+        title: 'Buyer confirmed receipt',
+        message: 'The buyer confirmed receipt of order $orderId.',
+        orderId: orderId,
+      );
     });
   }
 
@@ -112,18 +158,29 @@ class ReviewService {
       if (orderData['buyerId'] != user.uid) {
         throw StateError('Only the buyer can review this order.');
       }
-      if (orderData['status'] != 'collected') {
-        throw StateError('Complete receipt of the order before reviewing.');
-      }
 
       final rawItems = orderData['items'];
-      final orderContainsProduct =
-          rawItems is List &&
-          rawItems.any((item) {
-            return item is Map && item['productId']?.toString() == productId;
-          });
-      if (!orderContainsProduct) {
+      Map? orderItem;
+      if (rawItems is List) {
+        for (final item in rawItems.whereType<Map>()) {
+          if (item['productId']?.toString() == productId) {
+            orderItem = item;
+            break;
+          }
+        }
+      }
+      if (orderItem == null) {
         throw StateError('This product is not part of the selected order.');
+      }
+      final sellerId = orderItem['sellerId']?.toString() ?? '';
+      final rawSellerOrderStatuses = orderData['sellerOrderStatuses'];
+      final sellerIsCompleted = rawSellerOrderStatuses is Map
+          ? rawSellerOrderStatuses[sellerId] == 'completed'
+          : orderData['status'] == 'collected';
+      if (!sellerIsCompleted) {
+        throw StateError(
+          'Confirm receipt of this shop’s order before reviewing.',
+        );
       }
       if (reviewSnapshot.exists) {
         throw StateError(

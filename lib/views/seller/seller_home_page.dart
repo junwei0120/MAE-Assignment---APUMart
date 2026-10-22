@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:apumart/services/database/seller_order_service.dart';
 
 class ShomePage extends StatelessWidget {
   const ShomePage({
@@ -88,7 +89,11 @@ class ShomePage extends StatelessWidget {
                       return order.data()['status'] != 'cancelled';
                     }).toList();
                     final pendingOrders = activeOrders.where((order) {
-                      return order.data()['paymentStatus'] != 'paid';
+                      return SellerOrderService.paymentStatusForSeller(
+                            order.data(),
+                            seller.uid,
+                          ) !=
+                          'paid';
                     }).length;
                     final shippedOrders = activeOrders.where((order) {
                       final rawItems = order.data()['items'];
@@ -108,7 +113,13 @@ class ShomePage extends StatelessWidget {
                       total,
                       order,
                     ) {
-                      if (order.data()['paymentStatus'] != 'paid') return total;
+                      if (SellerOrderService.paymentStatusForSeller(
+                            order.data(),
+                            seller.uid,
+                          ) !=
+                          'paid') {
+                        return total;
+                      }
                       final rawItems = order.data()['items'];
                       if (rawItems is! List) return total;
                       return total +

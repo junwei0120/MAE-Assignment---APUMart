@@ -195,12 +195,20 @@ class CartService {
     });
 
     final stockByVariant = <(String, int), int>{};
+    final salesByProduct = <String, int>{};
     for (final item in orderItems) {
       final key = (item['productId'] as String, item['variantIndex'] as int);
+      final productId = item['productId'] as String;
+      final quantity = item['quantity'] as int;
       stockByVariant.update(
         key,
-        (quantity) => quantity + (item['quantity'] as int),
-        ifAbsent: () => item['quantity'] as int,
+        (current) => current + quantity,
+        ifAbsent: () => quantity,
+      );
+      salesByProduct.update(
+        productId,
+        (current) => current + quantity,
+        ifAbsent: () => quantity,
       );
     }
 
@@ -284,6 +292,12 @@ class CartService {
           updatedData['isAvailable'] = remaining > 0;
         }
       }
+      for (final entry in salesByProduct.entries) {
+        final updatedData = updatedProducts[entry.key]!;
+        final currentSales = updatedData['sales'];
+        updatedData['sales'] =
+            (currentSales is num ? currentSales.toInt() : 0) + entry.value;
+      }
 
       transaction.set(order, {
         'orderId': order.id,
@@ -300,7 +314,14 @@ class CartService {
         'total': subtotal + shippingFee,
         'status': 'pending',
         'paymentStatus': 'pending',
+        'sellerPaymentStatuses': {
+          for (final sellerId in sellerIds) sellerId: 'pending',
+        },
+        'sellerOrderStatuses': {
+          for (final sellerId in sellerIds) sellerId: 'to_pay',
+        },
         'stockDeducted': true,
+        'salesCounted': true,
         'createdAt': FieldValue.serverTimestamp(),
       });
       OrderNotificationService.addToTransaction(

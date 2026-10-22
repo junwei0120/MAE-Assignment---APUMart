@@ -27,8 +27,8 @@ class NavigationBarPage extends StatelessWidget {
         Icon(icon, color: color),
         if (count > 0)
           Positioned(
-            right: -10,
-            top: -8,
+            right: -5,
+            top: -4,
             child: Container(
               constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
@@ -89,7 +89,7 @@ class NavigationBarPage extends StatelessWidget {
                 items: [
                   CurvedNavigationBarItem(
                     child: Icon(Icons.home_outlined, color: theme.primary),
-                    label: "Home",
+                    label: "Home",labelStyle: TextStyle(fontSize: 13)
                   ),
                   CurvedNavigationBarItem(
                     child: _countedIcon(
@@ -97,7 +97,7 @@ class NavigationBarPage extends StatelessWidget {
                       messageCount,
                       theme.primary,
                     ),
-                    label: "Message",
+                    label: "Message",labelStyle: TextStyle(fontSize: 13)
                   ),
                   CurvedNavigationBarItem(
                     child: _countedIcon(
@@ -113,11 +113,11 @@ class NavigationBarPage extends StatelessWidget {
                       cartCount,
                       theme.primary,
                     ),
-                    label: "Cart",
+                    label: "Cart",labelStyle: TextStyle(fontSize: 13)
                   ),
                   CurvedNavigationBarItem(
                     child: Icon(Icons.person, color: theme.primary),
-                    label: "Profile",
+                    label: "Profile",labelStyle: TextStyle(fontSize: 13)
                   ),
                 ],
               ),

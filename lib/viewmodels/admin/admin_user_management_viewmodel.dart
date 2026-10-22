@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 
 enum UserFilter { all, buyers, sellers, admins }
 
@@ -88,26 +89,41 @@ class AdminUserManagementViewModel extends ChangeNotifier {
         options: Firebase.app().options,
       );
 
+
+
       final tempAuth = FirebaseAuth.instanceFor(app: tempApp);
       final credential = await tempAuth.createUserWithEmailAndPassword(
         email: email.trim(),
         password: password,
       );
 
+      final User? firebaseUser = credential.user;
+
+      final bool isAdmin = roles.contains('admin');
+
+
       final newUid = credential.user!.uid;
+
+      final normalizedRoles = roles.contains('seller') ? <String>['buyer','seller'] : roles;
 
       await _firestore.collection('users').doc(newUid).set({
         'uid': newUid,
         'email': email.trim(),
         'userName': userName.trim(),
         'phone': phone.trim(),
-        'roles': roles,
+        'roles': normalizedRoles,
         'activeRole': roles.isNotEmpty ? roles.first : 'buyer',
         'address': '',
         'dateofbirth': '',
         'createAt': FieldValue.serverTimestamp(),
       });
 
+      if(!normalizedRoles.contains('admin')){
+
+        await firebaseUser?.sendEmailVerification();
+      }
+
+  
       await tempAuth.signOut();
       return const ActionOutcome(success: true);
     } catch (e) {
@@ -244,19 +260,65 @@ class AdminUserManagementViewModel extends ChangeNotifier {
   // ----------------------------------------------------------
   // DELETE
   // ----------------------------------------------------------
-  Future<ActionOutcome> deleteUser(String uid) async {
-    if (_busy) return const ActionOutcome(error: 'Please wait…');
-    _busy = true;
-    notifyListeners();
 
-    try {
-      await _firestore.collection('users').doc(uid).delete();
-      return const ActionOutcome(success: true);
-    } catch (e) {
-      return ActionOutcome(error: e.toString());
-    } finally {
-      _busy = false;
-      notifyListeners();
-    }
+
+Future<ActionOutcome> deleteUser(String uid) async {
+  if (_busy) {
+    return const ActionOutcome(error: 'Please wait…');
   }
+
+  _busy = true;
+  notifyListeners();
+
+  try {
+    final currentUser = FirebaseAuth.instance.currentUser;
+
+    if (currentUser == null) {
+      return const ActionOutcome(
+        error: 'No signed-in admin. Please log in again.',
+      );
+    }
+
+    final token = await currentUser.getIdToken(true);
+    print('ID token available: ${token != null && token.isNotEmpty}');
+
+    final functions = FirebaseFunctions.instanceFor(
+      app: Firebase.app(),
+      region: 'asia-southeast1',
+    );
+
+    final callable = functions.httpsCallable('deleteUser');
+
+    final result = await callable.call(<String, dynamic>{
+      'uid': uid,
+    });
+
+    final data = Map<String, dynamic>.from(result.data as Map);
+
+    print('Delete result: $data');
+
+    if (data['success'] == true) {
+      return const ActionOutcome(success: true);
+    }
+
+    return ActionOutcome(
+      error: data['message']?.toString() ?? 'Deletion failed.',
+    );
+  } on FirebaseFunctionsException catch (e) {
+
+    return ActionOutcome(
+      error: '${e.code}: ${e.message ?? 'Deletion failed.'}',
+    );
+  } catch (e, stackTrace) {
+    print('DELETE USER ERROR: $e');
+    print(stackTrace);
+
+    return ActionOutcome(error: e.toString());
+  } finally {
+    _busy = false;
+    notifyListeners();
+  }
+}
+
+
 }

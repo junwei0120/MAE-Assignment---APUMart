@@ -1,4 +1,5 @@
 import 'package:apumart/models/product/product_model.dart';
+import 'package:apumart/services/database/seller_order_service.dart';
 import 'package:apumart/views/buyer/user_my_reviews_page.dart';
 import 'package:apumart/views/buyer/product_detail_page.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -106,11 +107,18 @@ class _PendingReviews extends StatelessWidget {
 
             final items = itemsSnapshot.data!;
             if (items.isEmpty) {
-              final hasCollectedPurchase = orderSnapshot.data!.docs.any(
-                (order) =>
-                    order.data()['status']?.toString().toLowerCase() ==
-                    'collected',
-              );
+              final hasCollectedPurchase = orderSnapshot.data!.docs.any((
+                order,
+              ) {
+                final data = order.data();
+                final rawStatuses = data['sellerOrderStatuses'];
+                return data['status']?.toString().toLowerCase() ==
+                        'collected' ||
+                    (rawStatuses is Map &&
+                        rawStatuses.values.any(
+                          (value) => value == 'completed',
+                        ));
+              });
               return _emptyState(hasCollectedPurchase: hasCollectedPurchase);
             }
 
@@ -168,11 +176,16 @@ class _PendingReviews extends StatelessWidget {
 
     for (final order in orders) {
       final data = order.data();
-      if (data['status']?.toString().toLowerCase() != 'collected') continue;
       final rawItems = data['items'];
       if (rawItems is! List) continue;
 
       for (final raw in rawItems.whereType<Map>()) {
+        final sellerId = raw['sellerId']?.toString() ?? '';
+        final sellerCompleted = sellerId.isNotEmpty
+            ? SellerOrderService.orderStatusForSeller(data, sellerId) ==
+                  'completed'
+            : data['status']?.toString().toLowerCase() == 'collected';
+        if (!sellerCompleted) continue;
         final productId = raw['productId']?.toString() ?? '';
         if (productId.isEmpty) continue;
         final reviewId = '${order.id}_${userId}_$productId';

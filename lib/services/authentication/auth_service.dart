@@ -34,7 +34,7 @@ class AuthService {
           .createUserWithEmailAndPassword(email: email, password: password);
 
       // check user in firebase?
-      final User? firebaseUser = userCredential.user;
+final User? firebaseUser = userCredential.user;      
 
       if (firebaseUser == null) {
         return null;
