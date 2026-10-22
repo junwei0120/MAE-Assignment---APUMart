@@ -168,7 +168,7 @@ class _SellerAboutPageState extends State<SellerAboutPage> {
                         const SizedBox(height: 30),
                         Image.asset('assets/intro_icon.png', width: 200),
                         const SizedBox(height: 15),
-                        Text("v1.6.2"),
+                        Text("v3.0.0"),
                       ],
                     ),
                   ],
