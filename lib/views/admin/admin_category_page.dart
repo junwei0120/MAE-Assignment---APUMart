@@ -1,9 +1,7 @@
 // ignore_for_file: use_build_context_synchronously
 
 import 'package:apumart/viewmodels/admin/admin_action_outcome.dart';
-import 'package:apumart/viewmodels/admin/admin_product_management_viewmodel.dart';
 import 'package:apumart/views/admin/widgets/admin_design.dart';
-import 'package:apumart/views/admin/widgets/admin_search_bar.dart';
 import 'package:apumart/widgets/toast.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';

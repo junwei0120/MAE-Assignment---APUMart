@@ -76,6 +76,8 @@ class _LoginViewState extends State<_LoginView> {
       } else if (result.roles.contains("buyer") &&
           result.roles.contains("seller")) {
         await _checkActiveRole(result);
+        return;
+        
       } else if (result.roles.contains("buyer")) {
         _goTo(UserPage());
         return;

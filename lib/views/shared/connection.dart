@@ -127,12 +127,12 @@ class _ConnectionCheckScreenState extends State<ConnectionCheckScreen> {
         if (roles.contains("buyer") && roles.contains("seller")) {
           await _checkActiveRole(data);
           return;
-        } else {
+        } 
           if (roles.contains("buyer") && roles.first == "buyer") {
             _goToHomeAndOpenNotification(const UserPage());
             return;
           }
-        }
+        
       }
       await _auth.logout();
       _goTo(const LoginPage());

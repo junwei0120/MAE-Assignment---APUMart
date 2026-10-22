@@ -157,6 +157,6 @@ String categoryEmoji(String category) {
   if (value.contains('shoes')) return '👟'; 
   if (value.contains('bags')) return '👜'; 
   if (value.contains('watches')) return '⌚'; 
-  if (value.contains('Cameras')) return '📷';
+  if (value.contains('cameras')) return '📷';
   return '🛍️';
 }

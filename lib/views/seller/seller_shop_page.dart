@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:apumart/views/buyer/user_page.dart';
 import 'package:apumart/views/seller/seller_feedback_page.dart';
 import 'package:apumart/views/seller/seller_listsubcategery_product_page.dart';
 import 'package:apumart/views/seller/seller_page.dart';
@@ -291,13 +292,7 @@ class _SellerShopPageState extends State<SellerShopPage>
 
                                   // Icon(Icons.more_horiz, color: isScrolled ? theme.primary : Colors.white,),
                                   itemBuilder: (context) => [
-                                    const PopupMenuItem(
-                                      child: Text(
-                                        "Share Shop",
-                                        style: TextStyle(color: Colors.white),
-                                      ),
-                                    ),
-
+                                    
                                     const PopupMenuItem(
                                       value: 'goHome',
                                       child: Text(
@@ -319,10 +314,17 @@ class _SellerShopPageState extends State<SellerShopPage>
                                   onSelected: (value) {
                                     if (value == 'goHome') {
                                       Navigator.pop(context);
+                                      isOwner ?
                                       Navigator.pushReplacement(
                                         context,
                                         CupertinoPageRoute(
                                           builder: (_) => SellerPage(),
+                                        ),
+                                      )
+                                      : Navigator.pushReplacement(
+                                        context,
+                                        CupertinoPageRoute(
+                                          builder: (_) => UserPage(),
                                         ),
                                       );
                                     } else if (value == 'needHelp') {
