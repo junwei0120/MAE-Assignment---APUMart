@@ -99,9 +99,6 @@ class AdminUserManagementViewModel extends ChangeNotifier {
 
       final User? firebaseUser = credential.user;
 
-      final bool isAdmin = roles.contains('admin');
-
-
       final newUid = credential.user!.uid;
 
       final normalizedRoles = roles.contains('seller') ? <String>['buyer','seller'] : roles;
