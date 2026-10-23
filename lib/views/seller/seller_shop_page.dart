@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:apumart/views/buyer/user_page.dart';
+import 'package:apumart/views/seller/seller_edit_product_page.dart';
 import 'package:apumart/views/seller/seller_feedback_page.dart';
 import 'package:apumart/views/seller/seller_listsubcategery_product_page.dart';
 import 'package:apumart/views/seller/seller_page.dart';
@@ -356,8 +357,8 @@ class _SellerShopPageState extends State<SellerShopPage>
                                     children: [
                                       hasBG
                                           ? CachedNetworkImage(
-                                              memCacheHeight: 500,
-                                              memCacheWidth: 500,
+                                              memCacheHeight: 600,
+                                              memCacheWidth: 600,
                                               imageUrl: background['url'],
                                               fit: BoxFit.cover,
                                               errorWidget: (
@@ -404,6 +405,8 @@ class _SellerShopPageState extends State<SellerShopPage>
                                                 ),
                                                 child: hasProfile
                                                     ? CachedNetworkImage(
+                                                      memCacheHeight: 500,
+                                                      memCacheWidth: 500,
                                                         imageUrl:
                                                             profile['url'],
                                                       )
@@ -656,12 +659,24 @@ class _SellerShopPageState extends State<SellerShopPage>
           elevation: 1,
           color: Theme.of(context).colorScheme.onPrimary,
           child: InkWell(
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) =>
-                    ProductDetailPage(product: Product.fromFirestore(doc)),
-              ),
-            ),
+            onTap: () {
+              if(isOwner)
+              {
+                 Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        SellerEditProductPage(product: doc,),
+                  ),
+                );
+              }else{
+                 Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        ProductDetailPage(product: Product.fromFirestore(doc)),
+                  ),
+                );
+              }
+            },
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -674,8 +689,8 @@ class _SellerShopPageState extends State<SellerShopPage>
                         CachedNetworkImage(
                           imageUrl: imageUrl,
                           fit: BoxFit.cover,
-                          memCacheHeight: 550,
-                          memCacheWidth: 550,
+                          memCacheHeight: 600,
+                          memCacheWidth: 600,
                           placeholder: (context, url) => const Center(
                             child: CircularProgressIndicator(strokeWidth: 2),
                           ),

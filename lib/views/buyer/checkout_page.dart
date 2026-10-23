@@ -282,6 +282,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
               child: imageUrl.isEmpty
                   ? const Icon(Icons.shopping_bag_outlined)
                   : CachedNetworkImage(
+                    memCacheHeight: 450,
+                    memCacheWidth: 450,
                       imageUrl: imageUrl,
                       fit: BoxFit.cover,
                       errorWidget: (context, url, error) =>

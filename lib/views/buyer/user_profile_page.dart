@@ -281,6 +281,8 @@ class _UProfilePageState extends State<UProfilePage> {
                                                       );
                                                     },
                                                     child: CachedNetworkImage(
+                                                      memCacheHeight: 450,
+                                                      memCacheWidth: 450,
                                                       imageUrl: profileImageUrl,
                                                       fit: BoxFit.cover,
                                                     ),
@@ -305,6 +307,8 @@ class _UProfilePageState extends State<UProfilePage> {
                                                 borderRadius:
                                                     BorderRadius.circular(50),
                                                 child: CachedNetworkImage(
+                                                  memCacheHeight: 450,
+                                                  memCacheWidth: 450,
                                                   imageUrl: profileImageUrl,
                                                   width: 65,
                                                   height: 65,

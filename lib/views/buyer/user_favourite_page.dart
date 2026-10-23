@@ -108,6 +108,8 @@ class _FavoriteRow extends StatelessWidget {
                     : ClipRRect(
                         borderRadius: BorderRadius.circular(14),
                         child: CachedNetworkImage(
+                          memCacheHeight: 350,
+                          memCacheWidth: 350,
                           imageUrl: p.imageUrl,
                           width: 64,
                           height: 64,

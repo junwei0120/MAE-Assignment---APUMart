@@ -1,10 +1,15 @@
+import 'dart:ui';
+
 import 'package:apumart/services/database/cart_service.dart';
 import 'package:apumart/services/database/review_service.dart';
 import 'package:apumart/models/product/product_model.dart';
 import 'package:apumart/views/buyer/user_cart_page.dart';
+import 'package:apumart/widgets/fullscreen_view.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class ProductDetailPage extends StatefulWidget {
   const ProductDetailPage({
@@ -167,6 +172,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
   @override
   Widget build(BuildContext context) {
+    final themee = Theme.of(context).colorScheme;
     final theme = Theme.of(context);
     final product = _product;
     final photos = product.images.isEmpty
@@ -176,9 +182,19 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7F3),
-      appBar: AppBar(
-        title: const Text('Product details'),
-        actions: [
+       appBar: AppBar(
+        leading: IconButton(
+          onPressed: () => Navigator.pop(context),
+          icon: const Icon(Icons.arrow_back_ios_new),
+        ),
+        foregroundColor: themee.primary,
+        backgroundColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
+        toolbarHeight: 75,
+        title: Text('Product details'),
+        centerTitle: true,
+         actions: [
           IconButton(
             tooltip: 'Open cart',
             onPressed: () => Navigator.of(
@@ -187,7 +203,26 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
             icon: const Icon(Icons.shopping_cart_outlined),
           ),
         ],
+        systemOverlayStyle: Theme.of(context).brightness == Brightness.dark
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark,
+        flexibleSpace: ClipRRect(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+            child: Container(
+              decoration: BoxDecoration(
+                color: themee.surface.withValues(alpha: 0.1),
+                border: Border(
+                  bottom: BorderSide(
+                    color: themee.outlineVariant.withValues(alpha: 0.3),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
+      
       body: GestureDetector(
         onTap: () => FocusScope.of(context).unfocus(),
         child: ListView(
@@ -196,37 +231,40 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
             SizedBox(
               height: 300,
               child: PageView.builder(
-                itemCount: photos.isEmpty ? 1 : photos.length,
-                itemBuilder: (context, index) => ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    color: product.bg,
-                    alignment: Alignment.center,
-                    child: photos.isEmpty
-                        ? Text(
-                            product.emoji,
-                            style: const TextStyle(fontSize: 80),
-                          )
-                        : CachedNetworkImage(
-                            imageUrl: photos[index],
-                            width: double.infinity,
-                            fit: BoxFit.cover,
-                            placeholder: (context, url) => Center(
-                              child: Text(
-                                product.emoji,
-                                style: const TextStyle(fontSize: 60),
+                  itemCount: photos.isEmpty ? 1 : photos.length,
+                  itemBuilder: (context, index) => ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: Container(
+                      color: product.bg,
+                      alignment: Alignment.center,
+                      child: photos.isEmpty
+                          ? Text(
+                              product.emoji,
+                              style: const TextStyle(fontSize: 80),
+                            )
+                          : CachedNetworkImage(
+                              memCacheHeight: 600,
+                              memCacheWidth: 600,
+                                imageUrl: photos[index],
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                                placeholder: (context, url) => Center(
+                                  child: Text(
+                                    product.emoji,
+                                    style: const TextStyle(fontSize: 60),
+                                  ),
+                                ),
+                                errorWidget: (context, url, error) => Center(
+                                  child: Text(
+                                    product.emoji,
+                                    style: const TextStyle(fontSize: 60),
+                                  ),
+                                ),
                               ),
-                            ),
-                            errorWidget: (context, url, error) => Center(
-                              child: Text(
-                                product.emoji,
-                                style: const TextStyle(fontSize: 60),
-                              ),
-                            ),
-                          ),
+                          
+                    ),
                   ),
                 ),
-              ),
             ),
             const SizedBox(height: 18),
             Text(

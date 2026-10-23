@@ -608,8 +608,8 @@ class _UProfile2PageState extends State<UProfile2Page> {
                                                     imageUrl: profileImage['url'],
                                                     width: 110,
                                                     height: 110,
-                                                    memCacheWidth: 300,
-                                                    memCacheHeight: 300,
+                                                    memCacheWidth: 400,
+                                                    memCacheHeight: 400,
                                                     fit: BoxFit.cover,
                     
                                                     placeholder: (context, url) {

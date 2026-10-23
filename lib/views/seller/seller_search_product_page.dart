@@ -247,7 +247,7 @@ class _SellerSearchProductPageState extends State<SellerSearchProductPage> {
                       : isOwner
                       ? _buildProductPage(filteredsearchProduct)
 
-                      : _buildProduct(filteredsearchProduct)
+                      : _buildProduct(filteredsearchProduct) 
                 ),
               ],
             );
@@ -317,6 +317,8 @@ class _SellerSearchProductPageState extends State<SellerSearchProductPage> {
                         height: 55,
                         child: imageUrl.isNotEmpty
                             ? CachedNetworkImage(
+                              memCacheWidth: 300,
+                              memCacheHeight: 300,
                                 fit: BoxFit.cover,
                                 imageUrl: imageUrl,
                               )
@@ -508,8 +510,8 @@ class _SellerSearchProductPageState extends State<SellerSearchProductPage> {
                         CachedNetworkImage(
                           imageUrl: imageUrl,
                           fit: BoxFit.cover,
-                          memCacheHeight: 550,
-                          memCacheWidth: 550,
+                          memCacheHeight: 600,
+                          memCacheWidth: 600,
                           placeholder: (context, url) => const Center(
                             child: CircularProgressIndicator(strokeWidth: 2),
                           ),

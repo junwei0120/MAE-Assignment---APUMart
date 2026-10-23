@@ -693,8 +693,8 @@ class _UhomePageState extends State<UhomePage> {
                           ? Text(p.emoji, style: const TextStyle(fontSize: 52))
                           : CachedNetworkImage(
                               imageUrl: p.imageUrl,
-                              memCacheHeight: 400,
-                              memCacheWidth: 400,
+                              memCacheHeight: 600,
+                              memCacheWidth: 600,
                               fit: BoxFit.cover,
                               placeholder: (context, url) => Center(
                                 child: Text(

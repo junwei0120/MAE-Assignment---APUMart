@@ -302,6 +302,8 @@ class _ReviewedProduct extends StatelessWidget {
                     child: Icon(Icons.image_outlined),
                   )
                 : CachedNetworkImage(
+                  memCacheHeight: 450,
+                  memCacheWidth: 450,
                     imageUrl: imageUrl,
                     fit: BoxFit.cover,
                     errorWidget: (context, url, error) => const ColoredBox(

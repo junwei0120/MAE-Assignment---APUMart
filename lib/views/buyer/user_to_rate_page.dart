@@ -403,6 +403,8 @@ class _RateItemCardState extends State<_RateItemCard> {
                           child: Icon(Icons.image_outlined),
                         )
                       : CachedNetworkImage(
+                        memCacheWidth: 450,
+                        memCacheHeight: 450,
                           imageUrl: item.imageUrl,
                           fit: BoxFit.cover,
                           errorWidget: (_, _, _) => const ColoredBox(

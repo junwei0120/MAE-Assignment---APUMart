@@ -303,6 +303,8 @@ class _UCartPageState extends State<UCartPage> {
               child: imageUrl.isEmpty
                   ? const Icon(Icons.shopping_bag_outlined)
                   : CachedNetworkImage(
+                    memCacheHeight: 350,
+                    memCacheWidth: 350,
                       imageUrl: imageUrl,
                       fit: BoxFit.cover,
                       errorWidget: (context, url, error) =>

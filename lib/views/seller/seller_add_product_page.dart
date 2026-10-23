@@ -314,6 +314,8 @@ class _SAddproductPageState extends State<SAddproductPage> {
                         height: 55,
                         child: imageUrl.isNotEmpty
                             ? CachedNetworkImage(
+                              memCacheWidth: 350,
+                              memCacheHeight: 350,
                                 fit: BoxFit.cover,
                                 imageUrl: imageUrl,
                               )
@@ -483,6 +485,8 @@ class _SAddproductPageState extends State<SAddproductPage> {
                         height: 55,
                         child: imageUrl.isNotEmpty
                             ? CachedNetworkImage(
+                              memCacheWidth: 350,
+                              memCacheHeight: 350,
                                 fit: BoxFit.cover,
                                 imageUrl: imageUrl,
                               )
@@ -651,6 +655,8 @@ class _SAddproductPageState extends State<SAddproductPage> {
                         height: 55,
                         child: imageUrl.isNotEmpty
                             ? CachedNetworkImage(
+                              memCacheWidth: 350,
+                              memCacheHeight: 350,
                                 fit: BoxFit.cover,
                                 imageUrl: imageUrl,
                               )

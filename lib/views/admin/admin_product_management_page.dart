@@ -184,6 +184,8 @@ class _ProductManagementView extends StatelessWidget {
                                       )
                                     : CachedNetworkImage(
                                         imageUrl: imageUrl,
+                                        memCacheHeight: 450,
+                                        memCacheWidth: 450,
                                         fit: BoxFit.cover,
                                         errorWidget: (_, __, ___) => Container(
                                           color: colors.surfaceContainerHighest,
@@ -297,6 +299,8 @@ class _ProductManagementView extends StatelessWidget {
               ClipRRect(
                 borderRadius: BorderRadius.circular(AdminDesign.radiusLg),
                 child: CachedNetworkImage(
+                  memCacheHeight: 450,
+                  memCacheWidth: 450,
                   imageUrl: imageUrl,
                   height: 200,
                   width: double.infinity,

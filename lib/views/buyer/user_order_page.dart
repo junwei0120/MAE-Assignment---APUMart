@@ -1158,6 +1158,8 @@ class _OrderProductRowState extends State<_OrderProductRow> {
                 child: imageUrl.isEmpty
                     ? Center(child: Text(product.emoji))
                     : CachedNetworkImage(
+                      memCacheHeight: 400,
+                       memCacheWidth: 400,
                         imageUrl: imageUrl,
                         fit: BoxFit.cover,
                         errorWidget: (context, url, error) =>
