@@ -117,146 +117,204 @@ class _UCartPageState extends State<UCartPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('My cart'),
-        actions: [
-          TextButton(
-            onPressed: _busy ? null : _clearAll,
-            child: const Text('Clear all'),
-          ),
-        ],
-      ),
-      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: CartService.watchItems(),
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text('Could not load your cart: ${snapshot.error}'),
-              ),
-            );
-          }
-          if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          final items = snapshot.data!.docs;
-          _selectedIds.removeWhere((id) => !items.any((item) => item.id == id));
-          if (_selectAll) {
-            _selectedIds.addAll(items.map((item) => item.id));
-          }
-          if (items.isEmpty) {
-            return const Center(child: Text('Your cart is empty.'));
-          }
-
-          final grouped =
-              <String, List<QueryDocumentSnapshot<Map<String, dynamic>>>>{};
-          for (final item in items) {
-            final data = item.data();
-            final sellerId = data['sellerId']?.toString() ?? '';
-            final sellerName = data['seller']?.toString() ?? 'Seller';
-            final key = sellerId.isEmpty ? sellerName : sellerId;
-            grouped.putIfAbsent(key, () => []).add(item);
-          }
-
-          final selectedItems = items
-              .where((item) => _selectedIds.contains(item.id))
-              .toList();
-          final total = selectedItems.fold<double>(0, (subtotal, item) {
-            final data = item.data();
-            final price = data['price'];
-            final quantity = data['quantity'];
-            return subtotal +
-                (price is num ? price.toDouble() : 0) *
-                    (quantity is num ? quantity.toInt() : 1);
-          });
-          final allSelected = items.every(
-            (item) => _selectedIds.contains(item.id),
-          );
-
-          return Column(
+      body: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 25,
+                  vertical: 10,
+                ),
+                child: const Text(
+                  'My cart',
+                  style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 25),
+                child: TextButton(
+                  onPressed: _busy ? null : _clearAll,
+                  child: const Text('Clear all'),
+                ),
+              ),
+            ],
+          ),
+
+          Expanded(
+            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: CartService.watchItems(),
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        'Could not load your cart: ${snapshot.error}',
+                      ),
+                    ),
+                  );
+                }
+                if (!snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                final items = snapshot.data!.docs;
+                _selectedIds.removeWhere(
+                  (id) => !items.any((item) => item.id == id),
+                );
+                if (_selectAll) {
+                  _selectedIds.addAll(items.map((item) => item.id));
+                }
+                if (items.isEmpty) {
+                  return const Center(child: Text('Your cart is empty.'));
+                }
+
+                final grouped =
+                    <
+                      String,
+                      List<QueryDocumentSnapshot<Map<String, dynamic>>>
+                    >{};
+                for (final item in items) {
+                  final data = item.data();
+                  final sellerId = data['sellerId']?.toString() ?? '';
+                  final sellerName = data['seller']?.toString() ?? 'Seller';
+                  final key = sellerId.isEmpty ? sellerName : sellerId;
+                  grouped.putIfAbsent(key, () => []).add(item);
+                }
+
+                final selectedItems = items
+                    .where((item) => _selectedIds.contains(item.id))
+                    .toList();
+                final total = selectedItems.fold<double>(0, (subtotal, item) {
+                  final data = item.data();
+                  final price = data['price'];
+                  final quantity = data['quantity'];
+                  return subtotal +
+                      (price is num ? price.toDouble() : 0) *
+                          (quantity is num ? quantity.toInt() : 1);
+                });
+                final allSelected = items.every(
+                  (item) => _selectedIds.contains(item.id),
+                );
+                final theme = Theme.of(context).colorScheme;
+                return Column(
                   children: [
-                    for (final group in grouped.values)
-                      Card(
-                        clipBehavior: Clip.antiAlias,
-                        margin: const EdgeInsets.only(bottom: 14),
-                        child: Column(
-                          children: [
-                            ListTile(
-                              dense: true,
-                              leading: const Icon(Icons.storefront_outlined),
-                              title: Text(
-                                group.first.data()['seller']?.toString() ??
-                                    'Seller',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                        children: [
+                          for (final group in grouped.values)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 5),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: theme.onPrimary,
+                                  borderRadius: BorderRadius.circular(15),
+                                  border: Border.all(
+                                    color: Colors.grey.withValues(alpha: 0.15),
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black12.withValues(
+                                        alpha: 0.1,
+                                      ),
+                                      offset: Offset(0, 2),
+                                    ),
+                                  ],
+                                ),
+                                child: Card(
+                                  clipBehavior: Clip.antiAlias,
+                                  margin: const EdgeInsets.only(bottom: 14),
+                                  child: Column(
+                                    children: [
+                                      ListTile(
+                                        dense: true,
+                                        leading: const Icon(
+                                          Icons.storefront_outlined,
+                                        ),
+                                        title: Text(
+                                          group.first
+                                                  .data()['seller']
+                                                  ?.toString() ??
+                                              'Seller',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                      const Divider(height: 1),
+                                      for (final item in group)
+                                        _buildCartItem(item),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
-                            const Divider(height: 1),
-                            for (final item in group) _buildCartItem(item),
-                          ],
-                        ),
+                        ],
                       ),
-                  ],
-                ),
-              ),
-             Padding(
-                  padding: const EdgeInsets.only(bottom: 110,left: 10,right: 10),
-                  child: Column(
-                    children: [
-                      Row(
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        bottom: 110,
+                        left: 10,
+                        right: 10,
+                      ),
+                      child: Column(
                         children: [
-                          Checkbox(
-                            value: allSelected,
-                            onChanged: (value) {
-                              setState(() {
-                                _selectAll = value ?? false;
-                                if (_selectAll) {
-                                  _selectedIds.addAll(
-                                    items.map((item) => item.id),
-                                  );
-                                } else {
-                                  _selectedIds.clear();
-                                }
-                              });
-                            },
-                          ),
-                          const Text('Select all'),
-                          const Spacer(),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
+                          Row(
                             children: [
-                              Text('${selectedItems.length} item(s) selected'),
-                              Text(
-                                'RM ${total.toStringAsFixed(2)}',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 17,
-                                ),
+                              Checkbox(
+                                value: allSelected,
+                                onChanged: (value) {
+                                  setState(() {
+                                    _selectAll = value ?? false;
+                                    if (_selectAll) {
+                                      _selectedIds.addAll(
+                                        items.map((item) => item.id),
+                                      );
+                                    } else {
+                                      _selectedIds.clear();
+                                    }
+                                  });
+                                },
+                              ),
+                              const Text('Select all'),
+                              const Spacer(),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    '${selectedItems.length} item(s) selected',
+                                  ),
+                                  Text(
+                                    'RM ${total.toStringAsFixed(2)}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 17,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(width: 12),
+                              FilledButton(
+                                onPressed: selectedItems.isEmpty || _busy
+                                    ? null
+                                    : () => _checkout(items),
+                                child: const Text('Check out'),
                               ),
                             ],
                           ),
-                          const SizedBox(width: 12),
-                          FilledButton(
-                            onPressed: selectedItems.isEmpty || _busy
-                                ? null
-                                : () => _checkout(items),
-                            child: const Text('Check out'),
-                          ),
                         ],
                       ),
-                    ],
-                  ),
-                ),         
-            ],
-          );
-        },
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -297,14 +355,14 @@ class _UCartPageState extends State<UCartPage> {
               height: 72,
               decoration: BoxDecoration(
                 color: const Color(0xFFEAF1E8),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(10),
               ),
               clipBehavior: Clip.antiAlias,
               child: imageUrl.isEmpty
                   ? const Icon(Icons.shopping_bag_outlined)
                   : CachedNetworkImage(
-                    memCacheHeight: 350,
-                    memCacheWidth: 350,
+                      memCacheHeight: 350,
+                      memCacheWidth: 350,
                       imageUrl: imageUrl,
                       fit: BoxFit.cover,
                       errorWidget: (context, url, error) =>

@@ -253,7 +253,6 @@ class _UhomePageState extends State<UhomePage> {
     }
 
     return Scaffold(
-      backgroundColor: kPageBg,
       resizeToAvoidBottomInset: true,
       body: GestureDetector(
         onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
@@ -418,7 +417,7 @@ class _UhomePageState extends State<UhomePage> {
         fillColor: Colors.white,
         contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
         border: pill(Colors.transparent),
-        enabledBorder: pill(Colors.transparent),
+        enabledBorder: pill(Colors.black12),
         focusedBorder: pill(kInk),
       ),
     );
@@ -664,194 +663,211 @@ class _UhomePageState extends State<UhomePage> {
             : stock <= 5
                 ? 'Only $stock left'
                 : '$stock in stock';
-    return Material(
-      color: Colors.white,
-      clipBehavior: Clip.antiAlias,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
-        side: BorderSide(color: kLine),
-      ),
-      child: InkWell(
-        onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => ProductDetailPage(product: p),
-            ),
-          );
-        },
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: Container(
-                      color: p.bg,
-                      child: p.imageUrl.isEmpty
-                          ? Text(p.emoji, style: const TextStyle(fontSize: 52))
-                          : CachedNetworkImage(
-                              imageUrl: p.imageUrl,
-                              memCacheHeight: 600,
-                              memCacheWidth: 600,
-                              fit: BoxFit.cover,
-                              placeholder: (context, url) => Center(
-                                child: Text(
-                                  p.emoji,
-                                  style: const TextStyle(fontSize: 52),
-                                ),
-                              ),
-                              errorWidget: (context, url, error) => Center(
-                                child: Text(
-                                  p.emoji,
-                                  style: const TextStyle(fontSize: 52),
-                                ),
-                              ),
+
+                final theme = Theme.of(context).colorScheme;
+    return Container(
+       decoration: BoxDecoration(
+                             color: theme.onPrimary,
+                            borderRadius: BorderRadius.circular(22),
+                            border: Border.all(
+                              color: Colors.grey.withValues(alpha: 0.15),
                             ),
-                    ),
-                  ),
-                  if (stockLabel != null)
-                    Positioned(
-                      left: 9,
-                      top: 9,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: stock != null && stock <= 5
-                              ? const Color(0xFFFFF0E8)
-                              : Colors.white.withAlpha(235),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          stockLabel,
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: stock != null && stock <= 5
-                                ? const Color(0xFFB54724)
-                                : kInk,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black12.withValues(alpha: 0.12),
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
                           ),
-                        ),
-                      ),
-                    ),
-                  if (hasOffer)
-                    Positioned(
-                      left: 9,
-                      bottom: 9,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFD94F45),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          '${((p.price - offerPrice) / p.price * 100).round()}% OFF',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ),
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: Semantics(
-                      button: true,
-                      label: saved ? 'Remove from saved' : 'Save item',
-                      child: Material(
-                        color: Colors.white,
-                        shape: const CircleBorder(),
-                        child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: () => _toggleFavorite(p.id, saved),
-                          child: SizedBox(
-                            width: 36,
-                            height: 36,
-                            child: Icon(
-                              saved ? Icons.favorite : Icons.favorite_border,
-                              size: 19,
-                              color: saved ? kHeart : kInk,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+      child: Material(
+        color: Colors.white,
+        clipBehavior: Clip.antiAlias,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          // side: BorderSide(color: kLine),
+        ),
+        child: InkWell(
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ProductDetailPage(product: p),
               ),
-            ),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(13, 11, 13, 13),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    p.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      height: 1.25,
-                      color: kInk,
+            );
+          },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: Container(
+                        color: p.bg,
+                        child: p.imageUrl.isEmpty
+                            ? Text(p.emoji, style: const TextStyle(fontSize: 52))
+                            : CachedNetworkImage(
+                                imageUrl: p.imageUrl,
+                                memCacheHeight: 600,
+                                memCacheWidth: 600,
+                                fit: BoxFit.cover,
+                                placeholder: (context, url) => Center(
+                                  child: Text(
+                                    p.emoji,
+                                    style: const TextStyle(fontSize: 52),
+                                  ),
+                                ),
+                                errorWidget: (context, url, error) => Center(
+                                  child: Text(
+                                    p.emoji,
+                                    style: const TextStyle(fontSize: 52),
+                                  ),
+                                ),
+                              ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          money(hasOffer ? offerPrice : p.price),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: heading(17).copyWith(
-                            color: const Color(0xFF315C36),
+                    if (stockLabel != null)
+                      Positioned(
+                        left: 9,
+                        top: 9,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: stock != null && stock <= 5
+                                ? const Color(0xFFFFF0E8)
+                                : Colors.white.withAlpha(235),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            stockLabel,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: stock != null && stock <= 5
+                                  ? const Color(0xFFB54724)
+                                  : kInk,
+                            ),
                           ),
                         ),
                       ),
-                      if (hasOffer) ...[
-                        const SizedBox(width: 6),
+                    if (hasOffer)
+                      Positioned(
+                        left: 9,
+                        bottom: 9,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFD94F45),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '${((p.price - offerPrice) / p.price * 100).round()}% OFF',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: Semantics(
+                        button: true,
+                        label: saved ? 'Remove from saved' : 'Save item',
+                        child: Material(
+                          color: Colors.white,
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () => _toggleFavorite(p.id, saved),
+                            child: SizedBox(
+                              width: 36,
+                              height: 36,
+                              child: Icon(
+                                saved ? Icons.favorite : Icons.favorite_border,
+                                size: 19,
+                                color: saved ? kHeart : kInk,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(13, 11, 13, 13),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      p.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        height: 1.25,
+                        color: kInk,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
                         Flexible(
                           child: Text(
-                            money(p.price),
+                            money(hasOffer ? offerPrice : p.price),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: kInk.withAlpha(140),
-                              decoration: TextDecoration.lineThrough,
+                            style: heading(17).copyWith(
+                              color: const Color(0xFF315C36),
                             ),
                           ),
                         ),
+                        if (hasOffer) ...[
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              money(p.price),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: kInk.withAlpha(140),
+                                decoration: TextDecoration.lineThrough,
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
-                  ),
-                  const SizedBox(height: 3),
-                  _buildRatingSummary(p),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${p.seller} · ${p.categoryName}'
-                    '${p.subCategoryName.isEmpty ? '' : ' / ${p.subCategoryName}'}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: kInk.withAlpha(170)),
-                  ),
-                ],
+                    ),
+                    const SizedBox(height: 3),
+                    _buildRatingSummary(p),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${p.seller} · ${p.categoryName}'
+                      '${p.subCategoryName.isEmpty ? '' : ' / ${p.subCategoryName}'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: kInk.withAlpha(170)),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
