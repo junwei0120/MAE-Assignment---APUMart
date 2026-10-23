@@ -77,7 +77,7 @@ class _AdminCategoryPageState extends State<AdminCategoryPage> {
           ),
           FilledButton(
             onPressed: () async {
-              addCategory(nameCtrl.text);
+              addCategory(nameCtrl.text.toLowerCase().trim());
               nameCtrl.clear();
             },
             child: const Text('Create'),

@@ -1,4 +1,4 @@
-// ignore_for_file: use_build_context_synchronously
+// ignore_for_file: unused_field, use_build_context_synchronously
 import 'package:apumart/views/admin/widgets/admin_design.dart';
 import 'package:apumart/widgets/toast.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -162,7 +162,7 @@ class _AdminSubCategoryPageState extends State<AdminSubCategoryPage> {
           ),
           FilledButton(
             onPressed: () async {
-              addCategory(nameCtrl.text);
+              addCategory(nameCtrl.text.toLowerCase().trim());
               nameCtrl.clear();
             },
             child: const Text('Create'),
