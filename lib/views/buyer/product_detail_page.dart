@@ -1,13 +1,10 @@
 import 'dart:ui';
-
 import 'package:apumart/services/database/cart_service.dart';
 import 'package:apumart/services/database/review_service.dart';
 import 'package:apumart/models/product/product_model.dart';
 import 'package:apumart/views/buyer/user_cart_page.dart';
-import 'package:apumart/widgets/fullscreen_view.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
