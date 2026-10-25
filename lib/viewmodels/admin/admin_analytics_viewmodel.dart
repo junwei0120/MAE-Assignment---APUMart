@@ -25,7 +25,7 @@ class AdminAnalyticsViewModel extends ChangeNotifier {
   double totalRevenue = 0.0;
   int ordersCount = 0;
 
-  // Top Categories
+  // Top Categories (Category Name -> Percentage)
   final List<MapEntry<String, double>> topCategories = [];
 
   Future<void> load() async {
@@ -76,19 +76,69 @@ class AdminAnalyticsViewModel extends ChangeNotifier {
       });
 
       // 3. Calculate Top Categories
-      final categoryCounts = <String, int>{};
+      // Step A: Gather all product IDs from all order items
+      final Set<String> productIds = {};
       for (final doc in ordersSnap.docs) {
         final rawItems = doc.data()['items'];
-        if (rawItems is! List) continue;
-        for (final rawItem in rawItems.whereType<Map>()) {
-          final cat =
-              rawItem['category']?.toString() ??
-              rawItem['categoryName']?.toString() ??
-              'Other';
-          categoryCounts.update(cat, (v) => v + 1, ifAbsent: () => 1);
+        if (rawItems is List) {
+          for (final item in rawItems.whereType<Map>()) {
+            final pId = item['productId']?.toString();
+            if (pId != null && pId.isNotEmpty) {
+              productIds.add(pId);
+            }
+          }
         }
       }
 
+      // Step B: Fetch the product documents to get their category names
+      final Map<String, String> productToCategory = {};
+      if (productIds.isNotEmpty) {
+        // Firestore 'in' queries are limited to 30 items.
+        // If you have more, you'd need to chunk this. For now, we'll chunk.
+        final chunks = <List<String>>[];
+        final idList = productIds.toList();
+        for (var i = 0; i < idList.length; i += 30) {
+          chunks.add(
+            idList.sublist(i, i + 30 > idList.length ? idList.length : i + 30),
+          );
+        }
+
+        for (final chunk in chunks) {
+          final productsSnap = await _firestore
+              .collection('products')
+              .where(FieldPath.documentId, whereIn: chunk)
+              .get();
+
+          for (final pDoc in productsSnap.docs) {
+            final data = pDoc.data();
+            // Try categoryName first, fallback to categoryId
+            final catName =
+                data['categoryName']?.toString() ??
+                data['categoryId']?.toString() ??
+                'Other';
+            productToCategory[pDoc.id] = catName;
+          }
+        }
+      }
+
+      // Step C: Count categories based on order quantities
+      final categoryCounts = <String, int>{};
+      for (final doc in ordersSnap.docs) {
+        final rawItems = doc.data()['items'];
+        if (rawItems is List) {
+          for (final item in rawItems.whereType<Map>()) {
+            final pId = item['productId']?.toString() ?? '';
+            final catName = productToCategory[pId] ?? 'Other';
+
+            final qtyValue = item['quantity'];
+            final qty = qtyValue is num ? qtyValue.toInt() : 1;
+
+            categoryCounts.update(catName, (v) => v + qty, ifAbsent: () => qty);
+          }
+        }
+      }
+
+      // Step D: Calculate percentages and sort
       final totalItems = categoryCounts.values.fold<int>(0, (a, b) => a + b);
       final sorted = categoryCounts.entries.toList()
         ..sort((a, b) => b.value.compareTo(a.value));
