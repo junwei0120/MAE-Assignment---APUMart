@@ -86,8 +86,9 @@ class _UserManagementView extends StatelessWidget {
                         vertical: 12,
                       ),
                       shape: RoundedRectangleBorder(
-                        borderRadius:
-                            BorderRadius.circular(AdminDesign.radiusSm),
+                        borderRadius: BorderRadius.circular(
+                          AdminDesign.radiusSm,
+                        ),
                       ),
                       textStyle: const TextStyle(
                         fontSize: 13,
@@ -97,8 +98,7 @@ class _UserManagementView extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.person_add_alt_1,
-                            size: isNarrow ? 16 : 18),
+                        Icon(Icons.person_add_alt_1, size: isNarrow ? 16 : 18),
                         if (!isNarrow) ...[
                           const SizedBox(width: 6),
                           const Text('Add User'),
@@ -192,7 +192,6 @@ class _UserManagementView extends StatelessWidget {
                   final data = doc.data();
                   final name = (data['userName'] ?? 'Unknown').toString();
                   final email = (data['email'] ?? '').toString();
-                  final isBanned = data['banned'] == true;
                   final roles = (data['roles'] as List?)?.join(', ') ?? '';
 
                   return Container(
@@ -202,8 +201,9 @@ class _UserManagementView extends StatelessWidget {
                       children: [
                         CircleAvatar(
                           radius: 20,
-                          backgroundColor:
-                              colors.primary.withValues(alpha: 0.12),
+                          backgroundColor: colors.primary.withValues(
+                            alpha: 0.12,
+                          ),
                           child: Text(
                             name.isNotEmpty ? name[0].toUpperCase() : '?',
                             style: TextStyle(
@@ -250,13 +250,8 @@ class _UserManagementView extends StatelessWidget {
                         ),
                         IconButton(
                           tooltip: 'Manage',
-                          onPressed: () => _showActions(
-                            context,
-                            vm,
-                            doc.id,
-                            data,
-                            isBanned,
-                          ),
+                          onPressed: () =>
+                              _showActions(context, vm, doc.id, data),
                           icon: Icon(
                             Icons.more_vert,
                             size: 20,
@@ -331,8 +326,9 @@ class _UserManagementView extends StatelessWidget {
                   TextFormField(
                     controller: phoneCtrl,
                     keyboardType: TextInputType.phone,
-                    decoration:
-                        const InputDecoration(labelText: 'Phone Number'),
+                    decoration: const InputDecoration(
+                      labelText: 'Phone Number',
+                    ),
                   ),
                   const SizedBox(height: 10),
                   TextFormField(
@@ -405,14 +401,13 @@ class _UserManagementView extends StatelessWidget {
   }
 
   // ============================================================
-  // ACTIONS BOTTOM SHEET (Edit / Ban / Delete)
+  // ACTIONS BOTTOM SHEET (Edit / Delete)
   // ============================================================
   void _showActions(
     BuildContext context,
     AdminUserManagementViewModel vm,
     String uid,
     Map<String, dynamic> data,
-    bool isBanned,
   ) {
     final colors = Theme.of(context).colorScheme;
 
@@ -448,34 +443,6 @@ class _UserManagementView extends StatelessWidget {
               },
             ),
             ListTile(
-              leading: Icon(
-                isBanned ? Icons.check_circle : Icons.block,
-                color: isBanned ? Colors.green : Colors.orange,
-              ),
-              title: Text(
-                isBanned ? 'Un-ban user' : 'Ban user',
-                style: TextStyle(color: colors.onSurface),
-              ),
-              onTap: () async {
-                Navigator.pop(sheetContext);
-                final outcome = await vm.setBanned(uid, banned: !isBanned);
-                if (!context.mounted) return;
-                if (outcome.ok) {
-                  Toast.showSuccess(
-                    isBanned ? 'User un-banned' : 'User banned',
-                    context,
-                    const Icon(Icons.done),
-                  );
-                } else {
-                  Toast.showError(
-                    outcome.error ?? 'Failed',
-                    context,
-                    const Icon(Icons.error),
-                  );
-                }
-              },
-            ),
-            ListTile(
               leading: const Icon(Icons.delete_outline, color: Colors.red),
               title: const Text(
                 'Delete User',
@@ -502,12 +469,15 @@ class _UserManagementView extends StatelessWidget {
     String uid,
     Map<String, dynamic> data,
   ) {
-    final nameCtrl =
-        TextEditingController(text: data['userName']?.toString() ?? '');
-    final phoneCtrl =
-        TextEditingController(text: data['phone']?.toString() ?? '');
-    final emailCtrl =
-        TextEditingController(text: data['email']?.toString() ?? '');
+    final nameCtrl = TextEditingController(
+      text: data['userName']?.toString() ?? '',
+    );
+    final phoneCtrl = TextEditingController(
+      text: data['phone']?.toString() ?? '',
+    );
+    final emailCtrl = TextEditingController(
+      text: data['email']?.toString() ?? '',
+    );
     final passwordCtrl = TextEditingController();
     final originalEmail = data['email']?.toString() ?? '';
 
@@ -518,7 +488,8 @@ class _UserManagementView extends StatelessWidget {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setStateDialog) {
-          final emailChanged = emailCtrl.text.trim().toLowerCase() !=
+          final emailChanged =
+              emailCtrl.text.trim().toLowerCase() !=
               originalEmail.trim().toLowerCase();
 
           return AlertDialog(
@@ -575,8 +546,9 @@ class _UserManagementView extends StatelessWidget {
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: Colors.orange.withValues(alpha: 0.10),
-                          borderRadius:
-                              BorderRadius.circular(AdminDesign.radiusSm),
+                          borderRadius: BorderRadius.circular(
+                            AdminDesign.radiusSm,
+                          ),
                           border: Border.all(
                             color: Colors.orange.withValues(alpha: 0.3),
                           ),
@@ -647,8 +619,9 @@ class _UserManagementView extends StatelessWidget {
                     phone: phoneCtrl.text,
                     newEmail: emailCtrl.text,
                     currentEmail: originalEmail,
-                    currentPassword:
-                        passwordCtrl.text.isEmpty ? null : passwordCtrl.text,
+                    currentPassword: passwordCtrl.text.isEmpty
+                        ? null
+                        : passwordCtrl.text,
                   );
 
                   if (!context.mounted) return;

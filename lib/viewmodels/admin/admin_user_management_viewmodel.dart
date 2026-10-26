@@ -226,35 +226,6 @@ class AdminUserManagementViewModel extends ChangeNotifier {
   }
 
   // ----------------------------------------------------------
-  // BAN / UNBAN
-  // ----------------------------------------------------------
-  Future<ActionOutcome> setBanned(String uid, {required bool banned}) async {
-    if (_busy) return const ActionOutcome(error: 'Please wait…');
-    _busy = true;
-    notifyListeners();
-
-    try {
-      if (banned) {
-        await _firestore.collection('users').doc(uid).update({
-          'banned': true,
-          'bannedAt': FieldValue.serverTimestamp(),
-        });
-      } else {
-        await _firestore.collection('users').doc(uid).update({
-          'banned': FieldValue.delete(),
-          'bannedAt': FieldValue.delete(),
-        });
-      }
-      return const ActionOutcome(success: true);
-    } catch (e) {
-      return ActionOutcome(error: e.toString());
-    } finally {
-      _busy = false;
-      notifyListeners();
-    }
-  }
-
-  // ----------------------------------------------------------
   // DELETE
   // ----------------------------------------------------------
 
