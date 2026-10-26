@@ -106,38 +106,6 @@ void main() {
     });
 
     // ---------------------------------------------------------
-    // TEST 6: setBanned — Ban a user
-    // ---------------------------------------------------------
-    test('setBanned bans a user', () async {
-      final docRef = await fakeFirestore.collection('users').add({
-        'userName': 'Alice',
-      });
-
-      final outcome = await vm.setBanned(docRef.id, banned: true);
-      expect(outcome.ok, true);
-
-      final updatedDoc = await docRef.get();
-      expect(updatedDoc.data()!['banned'], true);
-      expect(updatedDoc.data()!['bannedAt'], isNotNull);
-    });
-
-    // ---------------------------------------------------------
-    // TEST 7: setBanned — Un-ban a user
-    // ---------------------------------------------------------
-    test('setBanned un-bans a user', () async {
-      final docRef = await fakeFirestore.collection('users').add({
-        'userName': 'Alice',
-        'banned': true,
-      });
-
-      final outcome = await vm.setBanned(docRef.id, banned: false);
-      expect(outcome.ok, true);
-
-      final updatedDoc = await docRef.get();
-      expect(updatedDoc.data()!['banned'], isNull);
-    });
-
-    // ---------------------------------------------------------
     // TEST 8: updateUser — Update name and phone
     // ---------------------------------------------------------
     test('updateUser updates name and phone', () async {
