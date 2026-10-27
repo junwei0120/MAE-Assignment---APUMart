@@ -61,6 +61,7 @@ dev_dependencies:
     sdk: flutter
   flutter_test:
     sdk: flutter
+  firebase_core_platform_interface: ^8.1.1
   fake_cloud_firestore: ^4.4.0
 
   # The "flutter_lints" package below contains a set of recommended lints to
